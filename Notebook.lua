@@ -202,9 +202,9 @@ function journal:Load(database, account, character, references)
     options.showNoteNavigation=options.showNoteNavigation==true
     options.showNoteMetrics=options.showNoteMetrics==true
     if type(options.textColor)~="string" or not options.textColor:match("^%x%x%x%x%x%x$") then options.textColor="ffcc66" end
-    if options.style~="wow" then options.style="flat" end
+    if options.style~="wow" and options.style~="forever" then options.style="flat" end
     if type(options.styleColors)~="table" then options.styleColors={} end
-    for _,style in ipairs({"flat","wow"}) do
+    for _,style in ipairs({"flat","wow","forever"}) do
         if type(options.styleColors[style])~="table" then options.styleColors[style]={} end
     end
     -- Keep existing colors on the active style when upgrading from shared colors.

@@ -3,6 +3,7 @@ local platform = {}
 app.platform = platform
 local clientInterface=GetBuildInfo and select(4,GetBuildInfo())
 platform.isForever=type(clientInterface)=="number" and clientInterface>=16000 and clientInterface<17000
+platform.portableArt=type(clientInterface)=="number" and not platform.isForever
 local metadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 app.version = metadata and metadata(addonName,"Version") or ""
 -- Both the minimap launcher and the minimized window use this same artwork.

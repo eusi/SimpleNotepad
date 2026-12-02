@@ -33,7 +33,7 @@ An in-game notepad for notes, reminders, and useful links.
 
 ## Settings
 
-- **Style:** Modern or WoW.
+- **Style:** Modern, Classic or Forever theme.
 - **Colors:** Custom background and accent colors for each style; reset available.
 - **Opacity:** 10-100%; default **90%**.
 - **Scale:** 65-150%; default **100%**.

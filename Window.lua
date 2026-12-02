@@ -468,18 +468,29 @@ end
 
 -- Layout, saved bounds and open/minimize animation.
 function view:Layout()
-    local inset=self.options.style == "wow" and 10 or 0
+    local minimumInset=self.options.style ~= "flat" and 10 or 0
+    local inset=skin.wow and 4 or 0
+    local topInset=skin.wow and 4 or 0
     self.contentInset=inset
     self.content:ClearAllPoints()
-    self.content:SetPoint("TOPLEFT",self.root,"TOPLEFT",inset,-inset)
+    self.content:SetPoint("TOPLEFT",self.root,"TOPLEFT",inset,-topInset)
     self.content:SetPoint("BOTTOMRIGHT",self.root,"BOTTOMRIGHT",-inset,inset)
-    local minimum=MIN_HEIGHT+2*inset+math.max(0,(self.metricsHeight or 18)-18)
-    local minimumWidth=MIN_WIDTH+2*inset
+    local minimum=MIN_HEIGHT+2*minimumInset+math.max(0,(self.metricsHeight or 18)-18)
+    local minimumWidth=MIN_WIDTH+2*minimumInset
     app.platform:ResizeBounds(self.root,minimumWidth,minimum)
     if self.root:GetWidth()<minimumWidth then
         self.root:SetWidth(minimumWidth)
     end
     if self.root:GetHeight() < minimum then self.root:SetHeight(minimum) end
+    if self.border then
+        local native=skin:ForeverFrame(self.border,self.header)
+        skin:ClassicFrame(self.border,skin.classic or skin.forever and not native)
+        -- Extend the fill beneath the inner edge without leaving a dark gutter.
+        local backingInset=2
+        self.frameBackground:ClearAllPoints()
+        self.frameBackground:SetPoint("TOPLEFT",backingInset,-2)
+        self.frameBackground:SetPoint("BOTTOMRIGHT",-backingInset,backingInset)
+    end
     local toolbarHeight = 5+(HEADER_HEIGHT-5)*self.headerProgress
     self.header:SetAlpha(self.headerProgress)
     show(self.header,self.headerProgress > 0.01)
@@ -526,6 +537,9 @@ function view:UpdateInputFocus(force)
         or self.renamePanel:IsShown() and self.rename:HasFocus()))
     if self.inputFocused==focused and not force then return end
     self.inputFocused=focused
+    skin.inputFocused=focused
+    if focused then self.root:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    else self.root:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
     local toolbar=skin.colors.toolbar
     local shade=math.max(0.08,math.min(0.18,(toolbar[1]+toolbar[2]+toolbar[3])/3*0.55))
     if focused then shade=math.max(0.055,shade-0.025) end
@@ -535,6 +549,20 @@ function view:UpdateInputFocus(force)
     skin:Paint(self.headerFill,color)
     skin:Paint(self.revealFill,color)
     for _,button in ipairs(self.toolbarButtons or {}) do skin:ButtonState(button) end
+end
+
+-- Release typing to the world without stealing UI clicks or inventory link insertion.
+function view:ReleaseWorldFocus()
+    if not self.inputFocused or type(GetMouseFoci)~="function" then return end
+    local regions=GetMouseFoci()
+    if type(regions)~="table" then return end
+    for _,region in ipairs(regions) do
+        if region~=WorldFrame and region~=UIParent then return end
+    end
+    self.rename:ClearFocus()
+    self.search:ClearFocus()
+    self.editor:ClearFocus()
+    self:UpdateInputFocus()
 end
 
 function view:ApplyLock()
@@ -806,16 +834,18 @@ function view:BuildHeader()
     self.header = header; header:SetHeight(HEADER_HEIGHT)
     header.focusOwner=self
     header:SetFrameLevel(self.root:GetFrameLevel()+10)
-    -- Keep native stone grain subtle so it cannot conceal the focus color.
-    self.headerFill=skin:Fill(header,skin.colors.toolbar,nil,0.20)
+    -- Keep the native title material visible; focus changes its tint.
+    self.headerFill=skin:Fill(header,skin.colors.toolbar,nil,nil,'header')
     header:EnableMouse(true); header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart",function()
         if not self.animation and not self.options.locked then self.root:StartMoving() end
     end)
     header:SetScript("OnDragStop",function() self:SaveBounds() end)
     self.toolbarScroll=CreateFrame("ScrollFrame",nil,header)
+    self.toolbarScroll:SetFrameLevel(header:GetFrameLevel()+2)
     self.toolbarScroll:SetPoint("TOPLEFT"); self.toolbarScroll:SetHeight(HEADER_HEIGHT)
     self.toolbarCanvas=CreateFrame("Frame",nil,self.toolbarScroll)
+    self.toolbarCanvas:SetFrameLevel(header:GetFrameLevel()+3)
     self.toolbarCanvas.focusOwner=self
     self.toolbarCanvas:SetSize(1,HEADER_HEIGHT)
     self.toolbarScroll:SetScrollChild(self.toolbarCanvas)
@@ -843,20 +873,8 @@ function view:BuildHeader()
     self.undo = left("undo",L["Undo (Ctrl+Z)"],148,function() if self.mode == "note" then book:Restore(-1); self:Refresh() end end)
     self.redo = left("redo",L["Redo (Ctrl+Y)"],170,function() if self.mode == "note" then book:Restore(1); self:Refresh() end end)
     self:BuildTextColors(tools)
-    self.bulletToolbarButton=skin:Button(tools,nil,L["Bullet list"],function() self:ToggleBullet() end,18,true)
-    self.bulletToolbarButton:SetHeight(18); self.bulletToolbarButton:SetPoint("LEFT",230,0)
-    self.bulletToolbarButton.fill:Hide()
-    self.bulletGlyph={}; self.bulletToolbarButton.iconParts=self.bulletGlyph
-    -- Draw a compact list glyph using native UI textures.
-    for row=0,2 do
-        for column=0,1 do
-            local mark=self.bulletToolbarButton:CreateTexture(nil,"ARTWORK")
-            mark:SetSize(column==0 and 2 or 9,2)
-            mark:SetPoint("TOPLEFT",column==0 and 1 or 6,-3-row*5)
-            app.platform:Color(mark,skin.colors.text)
-            self.bulletGlyph[#self.bulletGlyph+1]=mark
-        end
-    end
+    self.bulletToolbarButton=skin:Button(tools,"bullet",L["Bullet list"],function() self:ToggleBullet() end)
+    self.bulletToolbarButton:SetPoint("LEFT",230,0)
     self.toolbarSeparators={}
     for _,offset in ipairs({78,138}) do
         local line=tools:CreateTexture(nil,"ARTWORK")
@@ -875,24 +893,25 @@ function view:BuildHeader()
         self.autoButton.active = self.options.autoHide; self.idle = 0; self:Layout()
     end)
     self.autoButton.active = self.options.autoHide
+    for _,button in ipairs(self.toolbarButtons or {}) do button:SetFrameLevel(header:GetFrameLevel()+4) end
     skin:Paint(self.autoButton.fill,self.options.autoHide and skin.colors.active or skin.colors.button)
     self.reveal = CreateFrame("Button",nil,self.content)
     self.reveal:SetPoint("TOPLEFT"); self.reveal:SetPoint("TOPRIGHT"); self.reveal:SetHeight(5)
     self.reveal:SetFrameLevel(header:GetFrameLevel()+3)
-    self.revealFill=skin:Fill(self.reveal,skin.colors.border,nil,0.20)
+    self.revealFill=skin:Fill(self.reveal,skin.colors.border,nil,nil,'header')
     self.reveal:SetScript("OnEnter",function() self.idle = 0 end)
     self.reveal:SetScript("OnClick",function() self.options.autoHide=false; self.autoButton.active=false; self:Layout() end)
 end
 
 function view:BuildTabs()
     self.rail = CreateFrame("Frame",nil,self.content); self.rail:SetHeight(TAB_HEIGHT)
-    skin:Fill(self.rail,skin.colors.tabIdle)
+    skin:Fill(self.rail,skin.colors.tabIdle,nil,nil,'rail')
     local plus=skin:Button(self.rail,"plus",function()
         return skin:LimitTooltip(L["New note"],book:CanAdd())
     end,function() self:NewPage() end)
     plus:SetMotionScriptsWhileDisabled(true)
     self.newNoteButton=plus
-    plus.iconColor=skin.colors.tabText
+    plus.iconColor=skin.colors.railText
     plus:SetPoint("RIGHT",-4,0)
     self.tabScroll=CreateFrame("ScrollFrame",nil,self.rail)
     self.tabScroll:SetPoint("TOPLEFT"); self.tabScroll:SetHeight(TAB_HEIGHT)
@@ -990,11 +1009,19 @@ function view:BuildPopovers()
     self.picker=CreateFrame("Frame",nil,UIParent)
     self.picker:SetPoint("TOPLEFT",self.listButton,"BOTTOMLEFT",0,-4); self.picker:SetSize(268,240)
     self.picker:SetFrameStrata("DIALOG"); self.picker:SetClampedToScreen(true)
-    self.picker:SetFrameLevel(self.header:GetFrameLevel()+20); self.picker:EnableMouse(true)
+    self.picker:SetFrameLevel(self.header:GetFrameLevel()+60); self.picker:EnableMouse(true)
+    self.listShade=CreateFrame("Button",nil,self.root)
+    self.listShade:SetAllPoints(self.root)
+    self.listShade:SetFrameLevel(self.picker:GetFrameLevel()-1)
+    self.listShade:EnableMouse(true)
+    local shade=self.listShade:CreateTexture(nil,"BACKGROUND")
+    shade:SetAllPoints(self.listShade);shade:SetColorTexture(0,0,0,0.55)
+    self.listShade:SetScript("OnClick",function() self.picker:Hide() end)
+    self.listShade:Hide()
     skin:Fill(self.picker,skin.colors.rail)
     self.pickerOutline=skin:Outline(self.picker); self.picker:Hide()
-    self.picker:SetScript("OnShow",function() self.listButton.active=true;skin:ButtonState(self.listButton) end)
-    self.picker:SetScript("OnHide",function() self.listButton.active=false;skin:ButtonState(self.listButton) end)
+    self.picker:SetScript("OnShow",function() self.listShade:Show();self.listButton.active=true;skin:ButtonState(self.listButton) end)
+    self.picker:SetScript("OnHide",function() self.listShade:Hide();self.listButton.active=false;skin:ButtonState(self.listButton) end)
     local scroll=skin:ScrollFrame(self.picker)
     self.listScroll=scroll
     scroll:SetPoint("TOPLEFT",8,-8); scroll:SetPoint("BOTTOMRIGHT",-8,8)
@@ -1182,11 +1209,11 @@ function view:BuildSettings()
     self.lockButton=setting(L["Window lock"],function() return self.options.locked and L["On"] or L["Off"] end,function()
         self.options.locked=not self.options.locked; self:ApplyLock()
     end,toggles)
-    self.styleButton=setting(L["Style"],function() return self.options.style=="wow" and "WoW" or L["Modern"] end,function()
+    self.styleButton=setting(L["Style"],function() return self.options.style=="forever" and "Forever" or self.options.style=="wow" and "Classic" or L["Modern"] end,function()
         if ColorPickerFrame and ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
-        self.options.style=self.options.style == "wow" and "flat" or "wow"
+        self.options.style=self.options.style=="flat" and "wow" or self.options.style=="wow" and "forever" or "flat"
         self:ApplyStyle()
-    end,{"WoW",L["Modern"]})
+    end,{"Classic","Forever",L["Modern"]})
     self.backgroundButton=setting(L["Background color"],function() return colorHex(skin.colors.editor) end,function() self:ChooseColor("backgroundColor",skin.colors.editor) end)
     self.accentButton=setting(L["Accent color"],function() return colorHex(skin.colors.blue) end,function() self:ChooseColor("accentColor",skin.colors.blue) end)
     local function colorPreview(button,color)
@@ -1233,7 +1260,6 @@ end
 function view:ApplyStyle()
     skin:Configure(self.options)
     if self.textColorStripe then self:UpdateTextColor() end
-    for _,mark in ipairs(self.bulletGlyph or {}) do app.platform:Color(mark,skin.colors.text) end
     for _,line in ipairs(self.toolbarSeparators or {}) do app.platform:Color(line,skin.colors.text) end
     if self.shareCount then self.shareCount:SetTextColor(unpack(skin.colors.blue)) end
     self:UpdateSettings()
@@ -1247,22 +1273,17 @@ function view:ApplyStyle()
     if self.root then
         if not self.frameBackground then
             self.frameBackground=self.root:CreateTexture(nil,"BACKGROUND",nil,-2)
-            self.frameBackground:SetPoint("TOPLEFT",6,-6)
-            self.frameBackground:SetPoint("BOTTOMRIGHT",-6,6)
         end
         -- Fill the frame's inner margin as well as the inset content area.
         app.platform:Color(self.frameBackground,skin.colors.editor)
-        self.frameBackground:SetShown(self.options.style == "wow")
+        self.frameBackground:SetShown(skin.wow)
         if not self.border then
             self.border=CreateFrame("Frame",nil,self.root,BackdropTemplateMixin and "BackdropTemplate" or nil)
             self.border:SetAllPoints(); self.border:EnableMouse(false)
-            self.border:SetFrameLevel(self.header:GetFrameLevel()+5)
+            self.border:SetFrameLevel(self.root:GetFrameLevel()+5)
         end
         if self.border.SetBackdrop then
-            self.border:SetBackdrop(self.options.style == "wow" and {
-                edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize=24,
-            } or nil)
-            if self.options.style == "wow" then self.border:SetBackdropBorderColor(0.85,0.72,0.43,1) end
+            self.border:SetBackdrop(nil)
         end
         self:Layout(); self:Refresh()
     end
@@ -1284,6 +1305,7 @@ function app:BuildWindow()
     app.platform:Clip(view.root)
     app.platform:ResizeBounds(view.root,MIN_WIDTH,MIN_HEIGHT)
     view.content=CreateFrame("Frame",nil,view.root)
+    view.content:SetFrameLevel(view.root:GetFrameLevel()+3)
     app.platform:Clip(view.content)
     view.backgroundFill=skin:Fill(view.content,skin.colors.editor)
     view:BuildHeader(); view:BuildTabs(); view:BuildEditor(); view:BuildPopovers(); view:BuildSettings()
@@ -1328,6 +1350,9 @@ function app:BuildWindow()
         view:EndTabDrag();view.picker:Hide();view:UpdateInputFocus()
     end)
     view.root:SetScript("OnShow",function() view:UpdateInputFocus() end)
+    view.root:SetScript("OnEvent",function(_,event)
+        if event=="GLOBAL_MOUSE_DOWN" then view:ReleaseWorldFocus() end
+    end)
     for _,input in ipairs({view.editor,view.search,view.rename}) do
         input:HookScript("OnEditFocusGained",function() view:UpdateInputFocus() end)
         input:HookScript("OnEditFocusLost",function() view:UpdateInputFocus() end)
@@ -1348,11 +1373,11 @@ function app:BuildWindow()
         timeout=0,whileDead=true,hideOnEscape=true,
     }
     StaticPopupDialogs.SIMPLENOTEPAD_RESET_APPEARANCE={
-        text=L["Reset appearance? This selects the Modern style and resets background and accent colors for both styles. Notes and other settings stay unchanged."],
+        text=L["Reset appearance? This selects the Modern style and resets background and accent colors for all styles. Notes and other settings stay unchanged."],
         button1=L["Reset"],button2=L["Cancel"],
         OnAccept=function()
             if ColorPickerFrame and ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
-            view.options.style="flat";view.options.styleColors={flat={},wow={}}
+            view.options.style="flat";view.options.styleColors={flat={},wow={},forever={}}
             view:ApplyStyle()
         end,
         timeout=0,whileDead=true,hideOnEscape=true,

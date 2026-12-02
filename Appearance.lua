@@ -12,32 +12,69 @@ skin.colors = {
     blue = {0, 170/255, 1}, active = {21/255, 31/255, 41/255},
     tabActive = {0.08,0.08,0.08}, tabIdle = {0.16,0.16,0.16},
     tabText = {1,1,1}, tabMuted = {0.65,0.65,0.65},
+    railText = {1,1,1},
 }
 local defaults, fills, labels, fillByTexture, bevels = {}, {}, {}, {}, {}
 local buttons, scrolls, outlines = {}, {}, {}
 local toolbarWhite = {1,1,1}
 for key,color in pairs(skin.colors) do defaults[key]={unpack(color)} end
 
+local function Atlas(name)
+    if not C_Texture or not C_Texture.GetAtlasInfo then return end
+    local ok,info=pcall(C_Texture.GetAtlasInfo,name)
+    if ok and type(info)=='table' and (not issecretvalue or not issecretvalue(info)) then return info end
+end
+
 function skin:Paint(texture,color)
     local fill=fillByTexture[texture]
     if fill then fill.color=color end
     if self.wow and fill then
-        local marble=color == self.colors.editor or color == self.colors.tabActive
-        -- Repeat the material beyond its edges instead of smearing the last pixel.
-        texture:SetTexture(marble and "Interface\\FrameGeneral\\UI-Background-Marble" or "Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
-        texture:SetHorizTile(true); texture:SetVertTile(true)
-        local size=marble and 256 or 128
-        texture:SetTexCoord(0,math.max(1,fill.parent:GetWidth())/size,0,math.max(1,fill.parent:GetHeight())/size)
+        local header=fill.material=='header'
+        local rail=fill.material=='rail' or color==self.colors.tabIdle
+        local decorative=header or rail
+        local atlas=self.forever and decorative and (header and '_UI-Frame-TitleTileBg' or '_UI-Frame-TopTileStreaks')
+        local marble=not self.forever and (color == self.colors.editor or color == self.colors.tabActive)
+        -- Crop Classic header art; repeat the shared materials elsewhere.
+        local nativeAtlas=atlas and not platform.portableArt and Atlas(atlas)
+        if nativeAtlas then
+            texture:SetAtlas(atlas,false)
+            texture:SetHorizTile(true);texture:SetVertTile(false)
+        elseif decorative and self.forever and platform.portableArt then
+            -- Portable native files preserve the gold style outside the Forever client.
+            texture:SetTexture("Interface\\FrameGeneral\\_UI-Frame")
+            texture:SetHorizTile(true);texture:SetVertTile(false)
+            texture:SetTexCoord(0,1,header and 0.2890625 or 0.671875,header and 0.421875 or 0.9609375)
+        elseif decorative then
+            texture:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-General-TopLeft")
+            texture:SetHorizTile(false); texture:SetVertTile(false)
+            -- Crop the stone info strip, excluding the portrait and frame edges.
+            texture:SetTexCoord(80/256,1,(header and 18 or 35)/256,(header and 31 or 71)/256)
+        else
+            texture:SetTexture(marble and "Interface\\FrameGeneral\\UI-Background-Marble" or "Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+            texture:SetHorizTile(true); texture:SetVertTile(true)
+            local size=marble and 256 or 128
+            texture:SetTexCoord(0,math.max(1,fill.parent:GetWidth())/size,0,math.max(1,fill.parent:GetHeight())/size)
+        end
         -- The native materials are already dark. Lift the tint so their grain
         -- remains visible instead of multiplying it by a near-black flat color.
-        texture:SetVertexColor(math.min(1,color[1]*2+0.45),math.min(1,color[2]*2+0.45),math.min(1,color[3]*2+0.45))
+        if decorative then
+            local shade=header and self.inputFocused and 0.78 or 1
+            texture:SetVertexColor(shade,shade*(self.forever and not nativeAtlas and 0.82 or 1),shade*(self.forever and not nativeAtlas and 0.5 or 1))
+            if header then
+                for _,piece in ipairs(self.headerMetal or {}) do piece:SetVertexColor(shade,shade,shade) end
+            end
+        elseif self.forever and not self.customBackground then
+            texture:SetVertexColor(1,1,1)
+        else
+            texture:SetVertexColor(math.min(1,color[1]*2+0.45),math.min(1,color[2]*2+0.45),math.min(1,color[3]*2+0.45))
+        end
         -- Native materials contain transparent pixels; always back them with color.
         if not fill.base then
             fill.base=fill.parent:CreateTexture(nil,"BACKGROUND",nil,-1)
             fill.base:SetAllPoints(texture)
         end
         platform:Color(fill.base,color); fill.base:Show()
-        texture:SetAlpha(fill.materialAlpha or (self.lightBackground and 0.25 or 1))
+        texture:SetAlpha(self.classic and rail and 0.35 or decorative and 1 or fill.materialAlpha or (self.lightBackground and 0.25 or 1))
     else
         if fill and fill.base then fill.base:Hide() end
         texture:SetAlpha(1)
@@ -52,13 +89,17 @@ function skin:ResizeTextures()
 end
 
 function skin:Configure(options)
-    self.wow=options.style == "wow"
+    self.frameRevision=(self.frameRevision or 0)+1
+    self.classic=options.style == "wow"
+    self.forever=options.style == "forever"
+    self.wow=options.style == "wow" or self.forever
     self.lightBackground=false
     for key,color in pairs(defaults) do
         for index=1,3 do self.colors[key][index]=color[index] end
     end
     local profile=options.styleColors and options.styleColors[options.style] or {}
-    local shade=(self.wow and 72 or 24)/255
+    self.customBackground=profile.backgroundColor~=nil
+    local shade=self.forever and 0.075 or (self.wow and 72 or 24)/255
     local background=profile.backgroundColor or {shade,shade,shade}
     if background then
         local offsets={editor=0,toolbar=0.045,rail=-0.01,tab=0.02,selected=0.095,border=0.16,button=0.015,hover=0.10,active=0.07}
@@ -72,12 +113,13 @@ function skin:Configure(options)
             self.colors.muted[1],self.colors.muted[2],self.colors.muted[3]=0.25,0.25,0.25
         end
     end
-    local accent=profile.accentColor or {0,238/255,1}
+    local accent=profile.accentColor or (self.forever and {0.88,0.73,0.32} or {0,238/255,1})
     for index=1,3 do
         self.colors.tabActive[index]=self.colors.editor[index]
-        self.colors.tabIdle[index]=math.min(1,self.colors.editor[index]+0.08)
+        self.colors.tabIdle[index]=self.wow and 0.13 or math.min(1,self.colors.editor[index]+0.08)
         self.colors.tabText[index]=self.colors.text[index]
-        self.colors.tabMuted[index]=self.colors.muted[index]
+        self.colors.tabMuted[index]=self.wow and 0.8 or self.colors.muted[index]
+        self.colors.railText[index]=self.wow and 0.8 or self.colors.tabText[index]
     end
     if accent then for index=1,3 do self.colors.blue[index]=accent[index] end end
     for _,fill in ipairs(fills) do self:Paint(fill.texture,fill.color) end
@@ -89,13 +131,153 @@ function skin:Configure(options)
 end
 
 -- Reusable controls.
-function skin:Fill(parent, color, layer, materialAlpha)
+function skin:Fill(parent, color, layer, materialAlpha, material)
     local texture = parent:CreateTexture(nil, layer or "BACKGROUND")
     texture:SetAllPoints()
-    local fill={texture=texture,color=color,parent=parent,materialAlpha=materialAlpha}
+    local fill={texture=texture,color=color,parent=parent,materialAlpha=materialAlpha,material=material}
     fills[#fills+1]=fill; fillByTexture[texture]=fill
     self:Paint(texture,color)
     return texture
+end
+
+-- Reuse Examiner Classic's native paperdoll border without its portrait cutout.
+function skin:ClassicFrame(frame,enabled)
+    if enabled and not frame.classicPieces then
+        local top="Interface\\PaperDollInfoFrame\\UI-Character-General-TopRight"
+        local bottom="Interface\\PaperDollInfoFrame\\UI-Character-General-BottomRight"
+        frame.classicPieces={}
+        local function piece(key,path,u1,u2,v1,v2)
+            local texture=frame:CreateTexture(nil,"OVERLAY")
+            texture:SetTexture(path);texture:SetTexCoord(u1/128,u2/128,v1/256,v2/256)
+            frame.classicPieces[key]=texture
+            return texture
+        end
+        local p=frame.classicPieces
+        -- Use only the outer metal: the wider inner crop includes the close-button cutout.
+        piece('topLeft',top,93,87,13,19):SetSize(6,6)
+        piece('topRight',top,87,93,13,19):SetSize(6,6)
+        piece('bottomLeft',bottom,93,87,175,181):SetSize(6,6)
+        piece('bottomRight',bottom,87,93,175,181):SetSize(6,6)
+        for key,point in pairs({topLeft='TOPLEFT',topRight='TOPRIGHT',bottomLeft='BOTTOMLEFT',bottomRight='BOTTOMRIGHT'})do
+            p[key]:SetPoint(point,frame,point)
+        end
+        piece('top',top,0,64,13,17):SetHeight(4)
+        p.top:SetPoint('TOPLEFT',p.topLeft,'TOPRIGHT');p.top:SetPoint('TOPRIGHT',p.topRight,'TOPLEFT')
+        piece('bottom',bottom,0,64,177,181):SetHeight(4)
+        p.bottom:SetPoint('BOTTOMLEFT',p.bottomLeft,'BOTTOMRIGHT');p.bottom:SetPoint('BOTTOMRIGHT',p.bottomRight,'BOTTOMLEFT')
+        piece('left',top,93,89,80,144):SetWidth(4)
+        p.left:SetPoint('TOPLEFT',p.topLeft,'BOTTOMLEFT');p.left:SetPoint('BOTTOMLEFT',p.bottomLeft,'TOPLEFT')
+        piece('right',top,89,93,80,144):SetWidth(4)
+        p.right:SetPoint('TOPRIGHT',p.topRight,'BOTTOMRIGHT');p.right:SetPoint('BOTTOMRIGHT',p.bottomRight,'TOPRIGHT')
+    end
+    for _,texture in pairs(frame.classicPieces or {})do
+        texture:SetVertexColor(1,self.forever and 0.82 or 1,self.forever and 0.5 or 1)
+        texture:SetShown(enabled)
+    end
+end
+
+-- Let Blizzard connect and size its metal corners, including their transparent padding.
+function skin:ForeverFrame(frame,header)
+    local native=frame.nativeMetal
+    if frame.headerMetal then frame.headerMetal:Hide() end
+    if platform.portableArt then
+        if native then native:Hide() end
+        return false
+    end
+    if self.forever and native and native.revision==self.frameRevision
+        and native.appliedWidth==frame:GetWidth() and native.appliedHeight==frame:GetHeight() then
+        native:Show()
+        if frame.headerMetal then frame.headerMetal:Show() end
+        return true
+    end
+    if frame.nativeMetal then frame.nativeMetal:Hide() end
+    if not self.forever or not NineSliceUtil or not NineSliceUtil.GetLayout or not NineSliceUtil.ApplyLayout then return false end
+    local original=NineSliceUtil.GetLayout('ButtonFrameTemplateNoPortrait')
+    if type(original)~='table' then return false end
+    -- Use the clean right-hand artwork on both sides, without changing Blizzard's layout.
+    local layout={}
+    for key,value in pairs(original) do
+        if type(value)=='table' then
+            layout[key]={}
+            for name,setting in pairs(value) do layout[key][name]=setting end
+        else layout[key]=value end
+    end
+    local mirrored={TopLeftCorner='TopRightCorner',BottomLeftCorner='BottomRightCorner',LeftEdge='RightEdge'}
+    for left,right in pairs(mirrored) do
+        if not layout[left] or not layout[right] then return false end
+        layout[left].atlas=layout[right].atlas
+        if left~='LeftEdge' then
+            layout[left].x=-(layout[right].x or 0)
+            layout[left].y=layout[right].y
+        end
+    end
+    local info={}
+    for _,key in ipairs({'TopLeftCorner','TopRightCorner','BottomLeftCorner','BottomRightCorner','TopEdge','BottomEdge','LeftEdge','RightEdge'})do
+        info[key]=layout[key] and Atlas(layout[key].atlas)
+        if not info[key] then return false end
+    end
+    -- Tiny notes can be shorter than the native corners. Keep a complete border
+    -- instead of allowing the corners to overlap or producing negative edge sizes.
+    for _,pair in ipairs({{'TopLeftCorner','BottomLeftCorner'},{'TopRightCorner','BottomRightCorner'}})do
+        local top,bottom=pair[1],pair[2]
+        if info[top].height+info[bottom].height>frame:GetHeight()-4+(layout[top].y or 0)-(layout[bottom].y or 0) then return false end
+    end
+    for _,pair in ipairs({{'TopLeftCorner','TopRightCorner'},{'BottomLeftCorner','BottomRightCorner'}})do
+        local left,right=pair[1],pair[2]
+        if info[left].width+info[right].width>frame:GetWidth()+(layout[right].x or 0)-(layout[left].x or 0) then return false end
+    end
+    if not frame.nativeMetal then
+        frame.metalClip=CreateFrame('Frame',nil,frame:GetParent())
+        frame.metalClip:SetAllPoints(frame)
+        frame.metalClip:EnableMouse(false)
+        frame.metalClip:SetFrameLevel(frame:GetParent():GetFrameLevel()+1)
+        platform:Clip(frame.metalClip)
+        frame.nativeMetal=CreateFrame('Frame',nil,frame.metalClip)
+        frame.nativeMetal:SetPoint('TOPLEFT',frame,'TOPLEFT',0,-4)
+        frame.nativeMetal:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT')
+        frame.nativeMetal:EnableMouse(false)
+        -- Keep the native title fill outside the raised border frame and below content.
+        frame.nativeMetal:SetFrameLevel(frame:GetParent():GetFrameLevel()+2)
+        frame.nativeMetal.layoutType='ButtonFrameTemplateNoPortrait'
+    end
+    local ok=pcall(NineSliceUtil.ApplyLayout,frame.nativeMetal,layout)
+    frame.nativeMetal:SetShown(ok)
+    if ok then
+        for left in pairs(mirrored) do
+            -- Match NineSlice: local coordinates first, then assign the atlas.
+            frame.nativeMetal[left]:SetTexCoord(1,0,0,1)
+            frame.nativeMetal[left]:SetAtlas(layout[left].atlas,true)
+        end
+        frame.nativeMetal.revision=self.frameRevision
+        frame.nativeMetal.appliedWidth=frame:GetWidth();frame.nativeMetal.appliedHeight=frame:GetHeight()
+        if header then
+            if not frame.headerMetal then
+                -- Examiner's brown title is part of the metal edge, not TitleTileBg.
+                -- Clip a copy to the toolbar so native padding cannot cover tabs or icons.
+                local host=CreateFrame('Frame',nil,header)
+                host:SetAllPoints(header);host:EnableMouse(false)
+                host:SetFrameLevel(header:GetFrameLevel()+1)
+                platform:Clip(host)
+                local surface=CreateFrame('Frame',nil,host)
+                surface:SetAllPoints(host);surface:EnableMouse(false)
+                surface:SetFrameLevel(header:GetFrameLevel()+1)
+                -- Repeat only the brown center strip; padded corner art creates black blocks.
+                host.texture=surface:CreateTexture(nil,'BACKGROUND')
+                host.texture:SetHorizTile(true);host.texture:SetVertTile(false)
+                host.texture:SetAtlas(layout.TopEdge.atlas,false)
+                host.texture:SetPoint('TOP',frame.nativeMetal.TopEdge,'TOP')
+                host.texture:SetPoint('BOTTOM',frame.nativeMetal.TopEdge,'BOTTOM',0,-4)
+                host.pieces={host.texture}
+                frame.headerMetal=host
+            end
+            frame.headerMetal.texture:SetWidth(frame:GetWidth()+info.TopLeftCorner.width+info.TopRightCorner.width)
+            self.headerMetal=frame.headerMetal.pieces
+            local shade=self.inputFocused and 0.78 or 1
+            for _,piece in ipairs(self.headerMetal) do piece:SetVertexColor(shade,shade,shade) end
+            frame.headerMetal:Show()
+        end
+    end
+    return ok
 end
 
 function skin:Label(parent, text, muted)
