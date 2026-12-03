@@ -37,6 +37,7 @@ function view:Refresh()
         show(self.sharingSubBar,self.mode == "sharing")
     end
     if self.durationMenu and self.mode~="sharing" then self.durationMenu:Hide() end
+    if self.retentionMenu and self.mode~="settings" then self.retentionMenu:Hide() end
     self.editorPage=self.mode=="note" and page or nil
     -- Populate only after showing and sizing the editor. Hidden multiline
     -- edit boxes can emit non-user changes while their layout is rebuilt.
@@ -51,6 +52,7 @@ function view:Refresh()
     self.renderedMode=self.mode
     self.writing=wasWriting
     self:UpdateNoteMetrics()
+    self:UpdateRecoveryControls()
 end
 
 function view:PopulateEditor(body,rebuild)
@@ -137,12 +139,19 @@ function view:CommitRename(cancel)
     self.rename:ClearFocus(); self.renamePanel:Hide()
 end
 
+function view:ShowRenameDialog()
+    GameTooltip:Hide()
+    self.renamePanel:SetFrameLevel(self.picker:GetFrameLevel()+10)
+    self.renamePanel:SetScale(self.options.scale)
+    self.renamePanel:Show();self.rename:SetFocus()
+end
+
 function view:Rename(index)
     if self:CommitRename() == false then return end
     self.renaming = book.data.pages[index]
     self.renameTitle:SetText(L["Rename note (Enter to save)"])
     self.rename:SetText(self.renaming.name)
-    self.renamePanel:Show(); self.rename:SetFocus(); self.rename:HighlightText()
+    self:ShowRenameDialog();self.rename:HighlightText()
 end
 
 function view:NewPage()
@@ -150,7 +159,7 @@ function view:NewPage()
     self:CommitRename(true); self:CloseSearch(); self.picker:Hide(); self.editor:ClearFocus()
     self.creatingNew = true
     self.renameTitle:SetText(L["Name for the new note"])
-    self.rename:SetText(""); self.renamePanel:Show(); self.rename:SetFocus()
+    self.rename:SetText("");self:ShowRenameDialog()
 end
 
 function view:NoteLimitReached()
@@ -427,7 +436,7 @@ function view:List()
             end)
             row.rename = skin:Button(row,"rename",L["Rename note"],function() end)
             row.rename:SetPoint("RIGHT",-29,0)
-            row.delete = skin:Button(row,"close",L["Permanently delete note"],function() end)
+            row.delete = skin:Button(row,"close",function() return book:RetentionDays()==0 and L["Permanently delete note"] or L["Delete note"] end,function() end)
             row.delete:SetPoint("RIGHT")
             self.rows[index] = row
         end
@@ -452,7 +461,12 @@ function view:List()
         row.open:SetScript("OnClick",function() self:Select(pageIndex) end)
         row.rename:SetScript("OnClick",function() self:Rename(pageIndex) end)
         row.delete:SetScript("OnClick",function()
-            StaticPopupDialogs.SIMPLENOTEPAD_DELETE.text=book:IsShared(pageIndex) and L["Permanently delete this shared note for all characters?"] or L["Permanently delete this note?"]
+            local shared,days=book:IsShared(pageIndex),book:RetentionDays()
+            if days==0 then
+                StaticPopupDialogs.SIMPLENOTEPAD_DELETE.text=shared and L["Permanently delete this shared note for all characters?"] or L["Permanently delete this note?"]
+            else
+                StaticPopupDialogs.SIMPLENOTEPAD_DELETE.text=string.format(shared and L["Delete this shared note for all characters? You can restore it for %d days."] or L["Delete this note? You can restore it for %d days."],days)
+            end
             StaticPopup_Show("SIMPLENOTEPAD_DELETE",nil,nil,pageObject)
         end)
         row:Show()
@@ -468,6 +482,7 @@ end
 
 -- Layout, saved bounds and open/minimize animation.
 function view:Layout()
+    if self.retentionMenu then self.retentionMenu:Hide() end
     local minimumInset=self.options.style ~= "flat" and 10 or 0
     local inset=skin.wow and 4 or 0
     local topInset=skin.wow and 4 or 0
@@ -507,6 +522,7 @@ function view:Layout()
     self:LayoutToolbar(width)
     self.tabScroll:SetWidth(math.max(1,width-28))
     if self.picker then self.picker:SetScale(self.options.scale) end
+    if self.renamePanel then self.renamePanel:SetScale(self.options.scale) end
     if self.editorScroll then
         self.editorScroll:SetPoint("BOTTOMRIGHT",-24,20)
     end
@@ -654,7 +670,7 @@ function view:Tick(elapsed)
     local hovering = (self.header:IsShown() and self.header:IsMouseOver())
         or (self.rail:IsShown() and self.rail:IsMouseOver()) or self.reveal:IsMouseOver()
     local focused = self.search:HasFocus() or self.rename:HasFocus()
-    if hovering or focused or self.tabPress or self.picker:IsShown() or (self.textPalette and self.textPalette:IsShown()) or not self.options.autoHide then self.idle = 0
+    if hovering or focused or self.tabPress or self.picker:IsShown() or (self.textPalette and self.textPalette:IsShown()) or (self.retentionMenu and self.retentionMenu:IsShown()) or not self.options.autoHide then self.idle = 0
     else self.idle = (self.idle or 0)+elapsed end
     local target = self.options.autoHide and (self.idle or 0)>0.45 and 0 or 1
     if self.headerProgress ~= target then
@@ -859,6 +875,7 @@ function view:BuildHeader()
         local button=skin:Button(tools,icon,tip,callback); button:SetPoint("LEFT",offset,0); return button
     end
     self.listButton=left("list",L["All notes"],6,function()
+        if self.retentionMenu then self.retentionMenu:Hide() end
         self:CloseSearch(); self:List(); show(self.picker,not self.picker:IsShown())
     end)
     self.previousButton=left("previous",L["Previous note"],30,function() self:Select(book:Neighbor(-1)) end)
@@ -1040,9 +1057,10 @@ function view:BuildPopovers()
     self.search:SetScript("OnEnterPressed",function() self:Find() end)
     self.search:SetScript("OnEscapePressed",function() self:CloseSearch() end)
     self.searchPanel:Hide()
-    self.renamePanel=CreateFrame("Frame",nil,self.content)
-    self.renamePanel:SetPoint("CENTER"); self.renamePanel:SetSize(280,125)
-    self.renamePanel:SetFrameLevel(self.header:GetFrameLevel()+40); self.renamePanel:EnableMouse(true)
+    self.renamePanel=CreateFrame("Frame",nil,UIParent)
+    self.renamePanel:SetFrameStrata("DIALOG");self.renamePanel:SetClampedToScreen(true)
+    self.renamePanel:SetPoint("CENTER",self.content,"CENTER"); self.renamePanel:SetSize(280,125)
+    self.renamePanel:SetFrameLevel(self.picker:GetFrameLevel()+10); self.renamePanel:EnableMouse(true)
     skin:Fill(self.renamePanel,skin.colors.toolbar)
     local label=skin:Label(self.renamePanel,L["Rename note (Enter to save)"]); label:SetPoint("TOPLEFT",12,-12)
     self.renameTitle=label
@@ -1074,8 +1092,13 @@ local function colorHex(color)
     return string.format("#%02X%02X%02X",math.floor(color[1]*255+0.5),math.floor(color[2]*255+0.5),math.floor(color[3]*255+0.5))
 end
 
+function view:UpdateRecoveryControls()
+    if self.restoreDeletedButton then skin:UpdateLimitButton(self.restoreDeletedButton,book:DeletedCount()>0) end
+end
+
 function view:UpdateSettings()
     if not self.settingsRows then return end
+    self:UpdateRecoveryControls()
     for _,row in ipairs(self.settingsRows) do
         row.button.label:SetText(row.value())
         if row.button.colorPreview then
@@ -1120,17 +1143,20 @@ function view:LayoutSettings()
         end
         row.button.label:SetText(text)
     end
-    buttonWidth=math.ceil(buttonWidth*1.1)
+    buttonWidth=math.min(width,math.ceil(buttonWidth*1.1))
     for _,row in ipairs(self.settingsRows) do
-        row.button:SetSize(buttonWidth,28)
-        row.button.label:SetWidth(buttonWidth-16);row.button.label:SetHeight(math.ceil(row.button.label:GetStringHeight()))
+        row.button.label:SetWidth(math.max(1,buttonWidth-16));row.button.label:SetHeight(0)
+        local buttonTextHeight=math.ceil(row.button.label:GetStringHeight())
+        row.button.label:SetHeight(buttonTextHeight)
+        local buttonHeight=math.max(28,buttonTextHeight+10)
+        row.button:SetSize(buttonWidth,buttonHeight)
         local stacked=width<buttonWidth+70
         row.caption:SetWidth(math.max(1,stacked and width or width-buttonWidth-10));row.caption:SetHeight(0)
         local labelHeight=math.ceil(row.caption:GetStringHeight())
-        local height=stacked and labelHeight+34 or math.max(28,labelHeight+8)
+        local height=stacked and labelHeight+buttonHeight+6 or math.max(buttonHeight,labelHeight+8)
         row.caption:SetHeight(labelHeight);row.caption:ClearAllPoints()
         row.caption:SetPoint("TOPLEFT",0,-y-(stacked and 0 or (height-labelHeight)/2))
-        row.button:ClearAllPoints();row.button:SetPoint("TOPRIGHT",0,-y-(stacked and labelHeight+6 or (height-28)/2))
+        row.button:ClearAllPoints();row.button:SetPoint("TOPRIGHT",0,-y-(stacked and labelHeight+6 or (height-buttonHeight)/2))
         row.top,row.height=y,height
         y=y+height+8
     end
@@ -1190,11 +1216,26 @@ function view:BuildSettings()
         self.options.scale=value; self.root:SetScale(value)
         self.root:ClearAllPoints(); self.root:SetPoint("CENTER",UIParent,"CENTER",self.options.x/value,self.options.y/value)
     end)
+    local settingTips={
+        [L["Minimap icon"]]=L["Show or hide the minimap button."],
+        [L["Minimized button"]]=L["Choose how the button looks when you minimize the window."],
+        [L["Window lock"]]=L["Prevent moving and resizing the window."],
+        [L["Style"]]=L["Switch between Modern, Classic and Forever theme."],
+        [L["Background color"]]=L["Change this style's background color."],
+        [L["Accent color"]]=L["Change this style's highlight color."],
+        [L["Automatic bullet lists"]]=L["Continue bullet lists when pressing Enter."],
+        [L["Previous/next buttons"]]=L["Show buttons for the previous and next note."],
+        [L["Note Footer"]]=L["Show a bar at the bottom with information such as line count and storage usage."],
+        [L["Appearance"]]=L["Reset styles and colors without changing notes."],
+        [L["Keep deleted notes"]]=L["Choose how long deleted notes can be restored."],
+        [L["Deleted notes"]]=L["Restores deleted notes for this character and shared notes."],
+    }
     local function setting(caption,value,callback,values)
         local label=skin:Label(card,caption)
         label:SetJustifyH("LEFT");label:SetWordWrap(true);label:SetNonSpaceWrap(true)
-        local button=skin:Button(card,nil,nil,function() callback();self:UpdateSettings() end,64)
+        local button=skin:Button(card,nil,settingTips[caption],function() callback();self:UpdateSettings() end,64)
         button.label=skin:Label(button,"");button.label:SetPoint("CENTER");button.label:SetJustifyH("CENTER")
+        button.label:SetWordWrap(true);button.label:SetNonSpaceWrap(true)
         self.settingsRows[#self.settingsRows+1]={caption=label,button=button,value=value,values=values}
         return button
     end
@@ -1239,6 +1280,34 @@ function view:BuildSettings()
         StaticPopup_Show("SIMPLENOTEPAD_RESET_APPEARANCE")
     end,{L["Reset"]})
     self.resetAppearanceButton.warning=true;skin:ButtonState(self.resetAppearanceButton)
+    local periods={string.format(L["%d days"],0),string.format(L["%d days"],7),string.format(L["%d days"],30)}
+    self.retentionButton=setting(L["Keep deleted notes"],function() return string.format(L["%d days"],book:RetentionDays()) end,function()
+        self.retentionMenu:SetScale(self.options.scale)
+        show(self.retentionMenu,not self.retentionMenu:IsShown())
+    end,periods)
+    local menu=CreateFrame("Frame",nil,UIParent)
+    self.retentionMenu=menu;self.retentionChoices={}
+    menu:SetFrameStrata("DIALOG");menu:SetFrameLevel(self.header:GetFrameLevel()+50)
+    menu:SetPoint("TOPRIGHT",self.retentionButton,"BOTTOMRIGHT",0,-4)
+    menu:SetSize(100,92);menu:SetClampedToScreen(true);menu:EnableMouse(true)
+    skin:Fill(menu,skin.colors.rail);skin:Outline(menu);menu:Hide()
+    for index,days in ipairs({0,7,30}) do
+        local value=days
+        local tip=value==0 and L["Delete notes permanently without a recovery copy."] or string.format(L["Keep deleted notes recoverable for %d days."],value)
+        local choice=skin:Button(menu,nil,tip,function()
+            menu:Hide()
+            if value<book:RetentionDays() then StaticPopup_Show("SIMPLENOTEPAD_RETENTION",nil,nil,value)
+            else book:SetRetentionDays(value) end
+            self:UpdateSettings()
+        end,92)
+        choice:SetPoint("TOPLEFT",4,-4-(index-1)*28)
+        choice.label=skin:Label(choice,periods[index]);choice.label:SetPoint("CENTER")
+        self.retentionChoices[value]=choice
+    end
+    self.restoreDeletedButton=setting(L["Deleted notes"],function() return L["Restore all"] end,function()
+        menu:Hide()
+        if book:DeletedCount()>0 then StaticPopup_Show("SIMPLENOTEPAD_RESTORE") end
+    end,{L["Restore all"]})
     local about=skin:Label(card,"SimpleNotepad "..app.version.." "..string.format(L["by %s"],"sAks"),true)
     self.settingsAbout=about;about:SetJustifyH("CENTER");about:SetWordWrap(true);about:SetNonSpaceWrap(true)
     settingsScroll:HookScript("OnSizeChanged",function() self:LayoutSettings() end)
@@ -1342,11 +1411,14 @@ function app:BuildWindow()
     grip:SetScript("OnMouseUp",function() view:SaveBounds() end)
     view.root:SetScript("OnSizeChanged",function() view:Layout() end)
     view.root:SetScript("OnMouseDown",function()
+        view.retentionMenu:Hide()
         view:CloseSearch(); view.picker:Hide(); view:CommitRename()
         if view.mode == "note" then view.editor:SetFocus(); view.editor:SetCursorPosition(#view.editor:GetText()) end
     end)
     view.root:SetScript("OnUpdate",function(_,elapsed) view:Tick(elapsed) end)
     view.root:SetScript("OnHide",function()
+        view:CommitRename(true)
+        view.retentionMenu:Hide()
         view:EndTabDrag();view.picker:Hide();view:UpdateInputFocus()
     end)
     view.root:SetScript("OnShow",function() view:UpdateInputFocus() end)
@@ -1369,6 +1441,21 @@ function app:BuildWindow()
     }
     StaticPopupDialogs.SIMPLENOTEPAD_LIMIT={
         text="SimpleNotepad\n\n%s",button1=L["Close"],
+        OnShow=function(frame) frame:SetFrameLevel(view.renamePanel:GetFrameLevel()+10) end,
+        timeout=0,whileDead=true,hideOnEscape=true,
+    }
+    StaticPopupDialogs.SIMPLENOTEPAD_RESTORE={
+        text=L["Restore all retained deleted notes?"],button1=L["Restore all"],button2=L["Cancel"],
+        OnAccept=function()
+            book:RestoreDeleted()
+            view:Refresh()
+        end,
+        OnShow=function(frame) frame:SetFrameLevel(view.renamePanel:GetFrameLevel()+10) end,
+        timeout=0,whileDead=true,hideOnEscape=true,
+    }
+    StaticPopupDialogs.SIMPLENOTEPAD_RETENTION={
+        text=L["Shortening retention may permanently delete saved deleted notes. Continue?"],button1=app.forceEnglish and "Yes" or YES,button2=L["Cancel"],
+        OnAccept=function(_,days) book:SetRetentionDays(days);view:UpdateSettings() end,
         OnShow=function(frame) frame:SetFrameLevel(view.renamePanel:GetFrameLevel()+10) end,
         timeout=0,whileDead=true,hideOnEscape=true,
     }

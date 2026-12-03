@@ -1,6 +1,6 @@
 local _, app = ...
 local L = app.L
--- Undo is session-local; only pages and options are persisted in SavedVariables.
+-- Undo is session-local; notes, deletion snapshots and options are persisted.
 -- Player limits and pacing live here; the sharing wire format stays unchanged.
 app.limits = {
     notes=50, titleBytes=128, noteBytes=32768, totalBytes=2097152,
@@ -127,7 +127,7 @@ function journal:LoadCharacter(account, character)
     end
     table.sort(ids)
     for _, id in ipairs(ids) do pages[#pages + 1] = Attach({sharedId = id, open = false}) end
-    -- This view is not persisted: notes belong to the character, settings to the account.
+    -- This view is not persisted; character pages reference account-wide shared notes.
     local view = setmetatable({}, {
         __index = function(_, key)
             if key == "options" then return account.options end
@@ -154,6 +154,14 @@ function journal:IsShared(index)
     return self.sharedRefs and self.sharedRefs[self.data.pages[index]] ~= nil or false
 end
 
+local function NextSharedId(account)
+    local id=tonumber(account.lastSharedId) or 0
+    if id<0 or id~=id or id==math.huge then id=0 end
+    repeat id=math.floor(id)+1 until account.sharedNotes[id]==nil
+    account.lastSharedId=id
+    return id
+end
+
 function journal:SetShared(index, enabled)
     if not self.account or not self.data.pages[index] then return false end
     enabled = not not enabled
@@ -161,10 +169,7 @@ function journal:SetShared(index, enabled)
     local old = self.data.pages[index]
     local page
     if enabled then
-        local id = tonumber(self.account.lastSharedId) or 0
-        if id < 0 or id ~= id or id == math.huge then id = 0 end
-        repeat id = math.floor(id) + 1 until self.account.sharedNotes[id] == nil
-        self.account.lastSharedId = id
+        local id=NextSharedId(self.account)
         self.account.sharedNotes[id] = {name = old.name, body = old.body}
         page = self.attachShared({sharedId = id, open = old.open})
     else
@@ -184,6 +189,93 @@ function journal:StyleColors()
     return options.styleColors[options.style]
 end
 
+-- Deleted notes stay outside the active notebook and keep their original ownership.
+function journal:DeletedStores()
+    local owner=self.character or self.data
+    if type(owner.deletedNotes)~="table" then owner.deletedNotes={} end
+    local stores={{owner=owner,shared=false}}
+    if self.account then
+        if type(self.account.deletedNotes)~="table" then self.account.deletedNotes={} end
+        stores[#stores+1]={owner=self.account,shared=true}
+    end
+    return stores
+end
+
+function journal:RetentionDays()
+    local days=self.data.options.deletedNoteDays
+    return (days==0 or days==7 or days==30) and days or 7
+end
+
+function journal:PurgeDeleted()
+    local now,days=GetServerTime(),self:RetentionDays()
+    for _,store in ipairs(self:DeletedStores()) do
+        local notes=store.owner.deletedNotes
+        local total,kept=#notes,0
+        for index=1,total do
+            local note=notes[index]
+            local expired=days==0 or (type(note)=="table" and type(note.deletedAt)=="number" and now>=note.deletedAt+days*86400)
+            if not expired then
+                kept=kept+1;notes[kept]=note
+            end
+        end
+        for index=total,kept+1,-1 do notes[index]=nil end
+    end
+end
+
+function journal:SetRetentionDays(days)
+    if days~=0 and days~=7 and days~=30 then return false end
+    self.data.options.deletedNoteDays=days
+    self:PurgeDeleted()
+    return true
+end
+
+local function Recoverable(note)
+    return type(note)=="table" and type(note.name)=="string" and type(note.body)=="string" and type(note.deletedAt)=="number"
+end
+
+function journal:DeletedCount()
+    self:PurgeDeleted()
+    local count=0
+    for _,store in ipairs(self:DeletedStores()) do
+        for _,note in ipairs(store.owner.deletedNotes) do if Recoverable(note) then count=count+1 end end
+    end
+    return count
+end
+
+function journal:ArchiveDeleted(index)
+    self:PurgeDeleted()
+    if self:RetentionDays()==0 then return end
+    local page=self.data.pages[index]
+    local owner=self:IsShared(index) and self.account or (self.character or self.data)
+    owner.deletedNotes[#owner.deletedNotes+1]={name=page.name,body=page.body,deletedAt=GetServerTime()}
+end
+
+-- Recovery preserves existing content; limits apply to new notes and growing text.
+function journal:RestoreDeleted()
+    self:PurgeDeleted()
+    local stores=self:DeletedStores()
+    local count=0
+    self:BreakUndoGroup()
+    for _,store in ipairs(stores) do
+        local remaining={}
+        for _,note in ipairs(store.owner.deletedNotes) do
+            if Recoverable(note) then
+                count=count+1
+                local page={name=note.name,body=note.body,open=false}
+                if store.shared then
+                    local id=NextSharedId(self.account)
+                    self.account.sharedNotes[id]={name=note.name,body=note.body}
+                    page=self.attachShared({sharedId=id,open=false})
+                end
+                self.data.pages[#self.data.pages+1]=page
+            else remaining[#remaining+1]=note end
+        end
+        store.owner.deletedNotes=remaining
+    end
+    self:SyncPages()
+    return true,count
+end
+
 function journal:Load(database, account, character, references)
     if database ~= self.data then
         snapshots={}
@@ -193,7 +285,7 @@ function journal:Load(database, account, character, references)
     database.pages = database.pages or {{name = L["Notes"], body = ""}}
     if #database.pages == 0 then database.pages[1] = {name = L["Notes"], body = ""} end
     database.options = database.options or {}
-    local defaults = {opacity = 0.9, scale = 1, minimap = true, autoHide = false, style = "flat", locked = false, minimizedIcon = true, automaticBullets = false, showNoteNavigation = false, textColor = "ffcc66"}
+    local defaults = {opacity = 0.9, scale = 1, minimap = true, autoHide = false, style = "flat", locked = false, minimizedIcon = true, automaticBullets = false, showNoteNavigation = false, textColor = "ffcc66", deletedNoteDays=7}
     for key, value in pairs(defaults) do
         if database.options[key] == nil then database.options[key] = value end
     end
@@ -201,6 +293,7 @@ function journal:Load(database, account, character, references)
     options.automaticBullets=options.automaticBullets==true
     options.showNoteNavigation=options.showNoteNavigation==true
     options.showNoteMetrics=options.showNoteMetrics==true
+    options.deletedNoteDays=self:RetentionDays()
     if type(options.textColor)~="string" or not options.textColor:match("^%x%x%x%x%x%x$") then options.textColor="ffcc66" end
     if options.style~="wow" and options.style~="forever" then options.style="flat" end
     if type(options.styleColors)~="table" then options.styleColors={} end
@@ -231,6 +324,7 @@ function journal:Load(database, account, character, references)
     end
     database.tabOrder=order
     self:SyncPages()
+    self:PurgeDeleted()
 end
 
 function journal:Current()
@@ -319,7 +413,7 @@ function journal:Neighbor(direction)
     return self.data.tabOrder[math.max(1,math.min(#self.data.tabOrder,position+direction))]
 end
 
--- Closing a tab keeps the saved page; Remove is the destructive operation.
+-- Closing a tab keeps the page; confirmed deletion removes it from active notes.
 function journal:Close(index)
     local position=self:TabPosition(index)
     local order=self.data.tabOrder
@@ -343,6 +437,7 @@ function journal:Remove(index)
     index = index or self.data.selected
     local page = self.data.pages[index]
     if not page then return end
+    self:ArchiveDeleted(index)
     snapshots[page] = nil
     local reference = self.sharedRefs and self.sharedRefs[page]
     if reference and self.account then
