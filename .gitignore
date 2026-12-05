@@ -3,9 +3,15 @@
 !/.gitignore
 !/LICENSE
 !/README.md
+!/CHANGELOG.md
 !/SimpleNotepad*.toc
 !/Appearance.lua
 !/Notebook.lua
+!/Fonts.lua
+!/Libs/
+!/Libs/*.lua
+!/Libs/LICENSE-*.txt
+!/Libs/NOTICE.txt
 !/Localization.lua
 !/Platform.lua
 !/Window.lua
@@ -15,3 +21,4 @@
 !/Bindings.xml
 !/Media/
 !/Media/*.tga
+!/Media/LICENSE-Lucide.txt

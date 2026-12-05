@@ -22,7 +22,8 @@ end
 
 function view:Refresh()
     if self.textPalette then self.textPalette:Hide() end
-    self.colorSelection=nil
+    if self.listPalette then self.listPalette:Hide() end
+    self.colorSelection=nil;self.listSelection=nil
     local wasWriting=self.writing
     self.writing=true
     local page=book:Current()
@@ -38,6 +39,7 @@ function view:Refresh()
     end
     if self.durationMenu and self.mode~="sharing" then self.durationMenu:Hide() end
     if self.retentionMenu and self.mode~="settings" then self.retentionMenu:Hide() end
+    if self.fontMenu and self.mode~="settings" then self.fontMenu:Hide() end
     self.editorPage=self.mode=="note" and page or nil
     -- Populate only after showing and sizing the editor. Hidden multiline
     -- edit boxes can emit non-user changes while their layout is rebuilt.
@@ -53,6 +55,13 @@ function view:Refresh()
     self.writing=wasWriting
     self:UpdateNoteMetrics()
     self:UpdateRecoveryControls()
+    local editable=not page.readOnly
+    skin:UpdateLimitButton(self.undo,editable and self.mode=="note")
+    skin:UpdateLimitButton(self.redo,editable and self.mode=="note")
+    skin:UpdateLimitButton(self.bulletToolbarButton,editable and self.mode=="note")
+    skin:UpdateLimitButton(self.textColorButton,editable and self.mode=="note")
+    self.editor:EnableMouse(editable);self.editor:EnableKeyboard(editable)
+    if not editable then self.editor:ClearFocus() end
 end
 
 function view:PopulateEditor(body,rebuild)
@@ -147,6 +156,7 @@ function view:ShowRenameDialog()
 end
 
 function view:Rename(index)
+    if book.data.pages[index] and book.data.pages[index].readOnly then return end
     if self:CommitRename() == false then return end
     self.renaming = book.data.pages[index]
     self.renameTitle:SetText(L["Rename note (Enter to save)"])
@@ -216,6 +226,7 @@ end
 
 function view:Search()
     if self.textPalette then self.textPalette:Hide() end
+    if self.listPalette then self.listPalette:Hide() end
     if not self.root:IsShown() or (self.animation and not self.animation.opening) then self:Animate(true) end
     self.headerProgress = 1; self.idle = 0; self:Layout()
     self.picker:Hide()
@@ -255,7 +266,11 @@ function view:Find()
     self:Select(destination)
     page=book:Current()
     self.searchState={query=folded,page=page,body=page.body,last=last}
-    if first then self.editor:SetCursorPosition(last); self.editor:HighlightText(first-1, last) end
+    if first then
+        self.pendingNoteViewport=nil;self.revealSearchMatch=true
+        self.editor:SetCursorPosition(last); self.editor:HighlightText(first-1, last)
+        self.revealSearchMatch=nil
+    end
     self.search:SetFocus()
 end
 
@@ -285,6 +300,8 @@ function view:Tabs()
                 button.accent = button:CreateTexture(nil,"OVERLAY")
                 app.platform:Color(button.accent,skin.colors.blue); button.accent:SetHeight(2)
                 button.accent:SetPoint("TOPLEFT"); button.accent:SetPoint("TOPRIGHT")
+                button.readOnlyIcon=skin:Icon(button,"locked")
+                button.readOnlyIcon:SetSize(9,9)
                 button.sortOutline=skin:Outline(button)
                 for edge,texture in ipairs(button.sortOutline) do
                     if edge<=2 then texture:SetHeight(2) else texture:SetWidth(2) end
@@ -293,7 +310,7 @@ function view:Tabs()
                 button:SetScript("OnEnter",function(frame)
                     if self.tabPress and self.tabPress.active then return end
                     GameTooltip:SetOwner(frame,"ANCHOR_TOP")
-                    GameTooltip:SetText(L["Hold, then drag to reorder"]); GameTooltip:Show()
+                    GameTooltip:SetText(L["Hold, then drag to reorder"]..(book.data.pages[frame.pageIndex].readOnly and "\n"..L["Read-only"] or "")); GameTooltip:Show()
                 end)
                 button:SetScript("OnLeave",function() GameTooltip:Hide() end)
                 button:SetScript("OnMouseDown",function(frame,mouseButton)
@@ -307,6 +324,7 @@ function view:Tabs()
             end
             local active = self.mode == "note" and index == book.data.selected
             button.pageIndex=index
+            show(button.readOnlyIcon,page.readOnly==true)
             local sorting=self.tabPress and self.tabPress.active and self.tabPress.index==index
             button:SetAlpha(1)
             for _,edge in ipairs(button.sortOutline) do app.platform:Color(edge,skin.colors.blue); show(edge,sorting) end
@@ -316,11 +334,13 @@ function view:Tabs()
             local shared=book:IsShared(index)
             show(button.sharedIcon,shared)
             button.sharedIcon:SetVertexColor(unpack(skin.colors.blue))
-            button.label:ClearAllPoints(); button.label:SetPoint("LEFT",shared and 26 or 8,0)
+            button.readOnlyIcon:ClearAllPoints();button.readOnlyIcon:SetPoint("LEFT",shared and 26 or 8,0)
+            button.readOnlyIcon:SetVertexColor(.65,.68,.72)
+            button.label:ClearAllPoints(); button.label:SetPoint("LEFT",(shared and 26 or 8)+(page.readOnly and 12 or 0),0)
             button.label:SetText(page.name)
             button.label:SetWidth(0)
             local nameWidth=math.ceil(button.label:GetStringWidth())
-            local tabWidth=nameWidth+16+(count > 1 and 18 or 0)+(shared and 18 or 0)
+            local tabWidth=nameWidth+16+(count > 1 and 18 or 0)+(shared and 18 or 0)+(page.readOnly and 12 or 0)
             button.label:SetWidth(nameWidth)
             button:SetWidth(tabWidth)
             show(button.accent, active); show(button.close, count > 1)
@@ -417,8 +437,8 @@ function view:List()
         local pageIndex, pageObject = index, page
         local row = self.rows[index]
         if not row then
-            row = CreateFrame("Frame",nil,self.listBody); row:SetSize(252,32)
-            row.open = skin:Button(row,nil,nil,function() end,160)
+            row = CreateFrame("Frame",nil,self.listBody); row:SetSize(378,32)
+            row.open = skin:Button(row,nil,nil,function() end,256)
             row.open:SetPoint("LEFT"); row.label = skin:Label(row.open, "")
             row.label:SetPoint("LEFT",6,0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
             row.usage=skin:Label(row.open,"")
@@ -427,7 +447,9 @@ function view:List()
             row.open.tooltip=function() return row.page.name end
             row.open.tooltipDetail=function() return string.format(L["Content: %d%%"],row.percent) end
             row.share = skin:Button(row,"globe",nil,function() end)
-            row.share:SetPoint("RIGHT",-58,0)
+            row.share:SetPoint("RIGHT",-87,0)
+            row.protect=skin:Button(row,"unlocked",nil,function() end)
+            row.protect:SetPoint("RIGHT",-58,0)
             row.share:SetScript("OnEnter",function(button)
                 button.hovered=true; skin:ButtonState(button)
                 GameTooltip:SetOwner(button,"ANCHOR_RIGHT")
@@ -452,6 +474,14 @@ function view:List()
         row.label:SetWidth(math.max(1,row.open:GetWidth()-usageWidth-18))
         row.usage:SetTextColor(unpack(percent>=100 and {1,.4,.3} or percent>=90 and {1,.8,.3} or skin.colors.text))
         row.shared=book:IsShared(index); row.share.active=row.shared; skin:ButtonState(row.share)
+        row.protect.icon:SetTexture("Interface\\AddOns\\"..app.addonName.."\\Media\\"..(page.readOnly and "locked" or "unlocked")..".tga")
+        row.protect.tooltip=page.readOnly and L["Read-only. Click to allow editing."] or L["Editable. Click to protect this note."]
+        row.protect.active=page.readOnly==true;skin:ButtonState(row.protect)
+        row.protect:SetScript("OnClick",function()
+            if self:CommitRename()==false then return end
+            pageObject.readOnly=not pageObject.readOnly;book:BreakUndoGroup();GameTooltip:Hide();self:Refresh()
+        end)
+        skin:UpdateLimitButton(row.rename,not page.readOnly)
         row.share.icon:SetAlpha(row.shared and 1 or 0.45)
         row.share:SetScript("OnClick",function()
             if self:CommitRename()==false then return end
@@ -475,13 +505,15 @@ function view:List()
     self.listBody:SetHeight(contentHeight)
     local height=math.min(10*33-1,contentHeight)+16
     local gutter=#book.data.pages>10 and (skin.wow and 18 or 10) or 0
-    self.picker:SetSize(268+gutter,height)
+    self.picker:SetSize(394+gutter,height)
     self.listScroll:SetPoint("BOTTOMRIGHT",-8-gutter,8)
     self.listScroll:UpdateScrollBar()
 end
 
 -- Layout, saved bounds and open/minimize animation.
 function view:Layout()
+    if self.listPalette then self.listPalette:Hide() end
+    if self.fontMenu then self.fontMenu:Hide() end
     if self.retentionMenu then self.retentionMenu:Hide() end
     local minimumInset=self.options.style ~= "flat" and 10 or 0
     local inset=skin.wow and 4 or 0
@@ -490,7 +522,8 @@ function view:Layout()
     self.content:ClearAllPoints()
     self.content:SetPoint("TOPLEFT",self.root,"TOPLEFT",inset,-topInset)
     self.content:SetPoint("BOTTOMRIGHT",self.root,"BOTTOMRIGHT",-inset,inset)
-    local minimum=MIN_HEIGHT+2*minimumInset+math.max(0,(self.metricsHeight or 18)-18)
+    local fontMinimum=self.options.noteFontSize>0 and HEADER_HEIGHT+TAB_HEIGHT+self.options.noteFontSize+24 or MIN_HEIGHT
+    local minimum=math.max(MIN_HEIGHT,fontMinimum)+2*minimumInset+math.max(0,(self.metricsHeight or 18)-18)
     local minimumWidth=MIN_WIDTH+2*minimumInset
     app.platform:ResizeBounds(self.root,minimumWidth,minimum)
     if self.root:GetWidth()<minimumWidth then
@@ -609,9 +642,27 @@ function view:SaveBounds()
     self.options.height=self.root:GetHeight()
 end
 
+function view:RestoreNoteViewport()
+    local saved=self.pendingNoteViewport
+    if not saved then return end
+    if self.mode~="note" or book:Current()~=saved.page or saved.page.body~=saved.body or self.editor:HasFocus() then
+        self.pendingNoteViewport=nil;return
+    end
+    local writing=self.writing;self.writing=true
+    self.editor:SetCursorPosition(math.min(saved.cursor,#saved.body))
+    self.writing=writing
+    self.editorScroll:SetVerticalScroll(math.min(saved.scroll,self.editorScroll:VerticalRange()))
+    self.editorScroll:UpdateScrollBar()
+end
+
 function view:Animate(opening, minimized)
     if self.textPalette then self.textPalette:Hide() end
+    if self.listPalette then self.listPalette:Hide() end
     if self:CommitRename() == false then return end
+    if not opening and self.mode=="note" and self.editorPage==book:Current() then
+        self.hiddenNoteViewport={page=book:Current(),body=book:Current().body,scroll=self.editorScroll:GetVerticalScroll(),cursor=self.editor:GetCursorPosition()}
+    end
+    self.pendingNoteViewport=opening and self.hiddenNoteViewport or nil
     self:CloseSearch(); self.picker:Hide(); self.editor:ClearFocus()
     local homeX,homeY=self.options.x or 0,self.options.y or 0
     local homeScale=self.options.scale
@@ -641,6 +692,7 @@ function view:Animate(opening, minimized)
             end
         end
         self.root:Show()
+        self:RestoreNoteViewport()
     end
     local scale=self.root:GetEffectiveScale()/UIParent:GetEffectiveScale()
     local x,y=self.root:GetCenter()
@@ -662,6 +714,8 @@ function view:Tick(elapsed)
             self:PopulateEditor(pending.body,true)
         end
     end
+    self:RestoreNoteViewport()
+    if not self.animation then self.pendingNoteViewport=nil end
     self:UpdateTabDrag(elapsed)
     if self.noticeTime then
         self.noticeTime = self.noticeTime-elapsed
@@ -670,7 +724,7 @@ function view:Tick(elapsed)
     local hovering = (self.header:IsShown() and self.header:IsMouseOver())
         or (self.rail:IsShown() and self.rail:IsMouseOver()) or self.reveal:IsMouseOver()
     local focused = self.search:HasFocus() or self.rename:HasFocus()
-    if hovering or focused or self.tabPress or self.picker:IsShown() or (self.textPalette and self.textPalette:IsShown()) or (self.retentionMenu and self.retentionMenu:IsShown()) or not self.options.autoHide then self.idle = 0
+    if hovering or focused or self.tabPress or self.picker:IsShown() or (self.textPalette and self.textPalette:IsShown()) or (self.listPalette and self.listPalette:IsShown()) or (self.retentionMenu and self.retentionMenu:IsShown()) or not self.options.autoHide then self.idle = 0
     else self.idle = (self.idle or 0)+elapsed end
     local target = self.options.autoHide and (self.idle or 0)>0.45 and 0 or 1
     if self.headerProgress ~= target then
@@ -719,6 +773,7 @@ function view:CaptureColorSelection()
 end
 
 function view:ApplyTextColor()
+    if book:Current().readOnly then return end
     local selection=self.colorSelection
     if self.mode~="note" or not selection or selection.page~=book:Current() or selection.body~=self.editor:GetText() then
         self.notice:SetText(L["Select text to apply a color."]); self.notice:Show(); self.noticeTime=2.2
@@ -733,32 +788,78 @@ function view:ApplyTextColor()
 end
 
 function view:ToggleBullet()
+    if book:Current().readOnly then return end
     if self.mode~="note" then return end
     local editor=self.editor
     local text,cursor=editor:GetText(),editor:GetCursorPosition()
-    local start=cursor-#(text:sub(1,cursor):match("[^\n]*$") or "")
-    local line=text:sub(start+1):match("[^\n]*")
-    local indent=line:match("^[ \t]*")
-    local prefix=line:match("^[ \t]*%-[ \t]+")
-    local position=start+#indent
-    if prefix then
-        text=text:sub(1,position)..text:sub(start+#prefix+1)
-        cursor=math.max(position,cursor-(#prefix-#indent))
-    else
-        text=text:sub(1,position).."- "..text:sub(position+1)
-        cursor=math.max(position,cursor)+2
+    local selection=self.listSelection
+    if selection and (selection.page~=book:Current() or selection.body~=text) then return end
+    local first,last=selection and selection.first or cursor,selection and selection.last or cursor
+    local start,finish,added,mapped
+    text,start,finish,added,mapped=app.formatting:List(text,first,last,self.options.listStyle)
+    self.writing=true; editor:SetText(text); editor:SetCursorPosition(first<last and finish or mapped); self.writing=false
+    if not app:CommitNoteInput(editor,true) then self.listSelection=nil;return end
+    if added then
         self.options.automaticBullets=true
         self.bulletButton.label:SetText(L["On"])
     end
-    self.writing=true; editor:SetText(text); editor:SetCursorPosition(cursor); self.writing=false
-    app:CommitNoteInput(editor,true)
     editor:SetFocus()
+    if first<last then editor:HighlightText(start,finish) end
+    self.listSelection={page=book:Current(),body=text,first=first<last and start or mapped,last=first<last and finish or mapped}
+end
+
+function view:CaptureListSelection()
+    local selection=self:CaptureColorSelection()
+    if selection then return selection end
+    local cursor=self.editor:GetCursorPosition()
+    return {page=book:Current(),body=self.editor:GetText(),first=cursor,last=cursor}
+end
+
+function view:UpdateListStyle()
+    local numbered=self.options.listStyle=="numbered"
+    self.bulletToolbarButton.icon:SetTexture("Interface\\AddOns\\"..app.addonName.."\\Media\\"..(numbered and "numbered" or "bullet")..".tga")
+    self.bulletToolbarButton.tooltip=(numbered and L["Numbered list"] or L["Bullet list"]).."\n"..L["Left-click to apply."].."\n|cffff4040"..L["Right-click to choose bullets or numbers."].."|r"
+    for _,button in ipairs(self.listChoices) do
+        button.active=button.listStyle==self.options.listStyle;skin:ButtonState(button)
+    end
+end
+
+function view:BuildLists(header)
+    local button=skin:Button(header,"bullet",nil,function(_,mouseButton)
+        if self.mode~="note" or book:Current().readOnly then return end
+        if mouseButton=="RightButton" then
+            self.textPalette:Hide();show(self.listPalette,not self.listPalette:IsShown())
+        else self.listPalette:Hide();self:ToggleBullet() end
+    end)
+    self.bulletToolbarButton=button
+    button:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    button:HookScript("OnEnter",function()
+        if self.editor:HasFocus() then self.listSelection=self:CaptureListSelection() end
+    end)
+    button:SetScript("OnMouseDown",function()
+        if self.editor:HasFocus() or not self.listSelection then self.listSelection=self:CaptureListSelection() end
+        self.pendingEditorRefresh=nil
+    end)
+    local palette=CreateFrame("Frame",nil,self.content)
+    self.listPalette=palette
+    palette:SetSize(72,36);palette:SetFrameLevel(header:GetFrameLevel()+30);palette:EnableMouse(true)
+    skin:Fill(palette,skin.colors.rail);skin:Outline(palette)
+    self.listChoices={}
+    for index,style in ipairs({"bullet","numbered"}) do
+        local choice=skin:Button(palette,style,index==1 and L["Bullet list"] or L["Numbered list"],function()
+            self.options.listStyle=style;self:UpdateListStyle();palette:Hide()
+        end,28)
+        choice:SetHeight(26);choice:SetPoint("TOPLEFT",5+(index-1)*34,-5);choice.listStyle=style
+        self.listChoices[index]=choice
+    end
+    self:UpdateListStyle();palette:Hide()
 end
 
 function view:BuildTextColors(header)
     local button=skin:Button(header,nil,L["Text color: left-click to apply, right-click for palette."],function(_,mouseButton)
         if self.mode~="note" then return end
         if mouseButton=="RightButton" then
+            self.listPalette:Hide()
             show(self.textPalette,not self.textPalette:IsShown())
         else self.textPalette:Hide(); self:ApplyTextColor() end
     end,18,true)
@@ -843,6 +944,11 @@ function view:LayoutToolbar(width)
         if range>0 then self.textPalette:SetPoint("TOPRIGHT",self.content,"TOPRIGHT",0,-HEADER_HEIGHT)
         else self.textPalette:SetPoint("TOPRIGHT",self.textColorButton,"BOTTOMRIGHT",0,-4) end
     end
+    if self.listPalette then
+        self.listPalette:ClearAllPoints()
+        if range>0 then self.listPalette:SetPoint("TOPRIGHT",self.content,"TOPRIGHT",0,-HEADER_HEIGHT)
+        else self.listPalette:SetPoint("TOPRIGHT",self.bulletToolbarButton,"BOTTOMRIGHT",0,-4) end
+    end
 end
 
 function view:BuildHeader()
@@ -875,7 +981,9 @@ function view:BuildHeader()
         local button=skin:Button(tools,icon,tip,callback); button:SetPoint("LEFT",offset,0); return button
     end
     self.listButton=left("list",L["All notes"],6,function()
+        if self.fontMenu then self.fontMenu:Hide() end
         if self.retentionMenu then self.retentionMenu:Hide() end
+        self.listPalette:Hide();self.textPalette:Hide()
         self:CloseSearch(); self:List(); show(self.picker,not self.picker:IsShown())
     end)
     self.previousButton=left("previous",L["Previous note"],30,function() self:Select(book:Neighbor(-1)) end)
@@ -890,7 +998,7 @@ function view:BuildHeader()
     self.undo = left("undo",L["Undo (Ctrl+Z)"],148,function() if self.mode == "note" then book:Restore(-1); self:Refresh() end end)
     self.redo = left("redo",L["Redo (Ctrl+Y)"],170,function() if self.mode == "note" then book:Restore(1); self:Refresh() end end)
     self:BuildTextColors(tools)
-    self.bulletToolbarButton=skin:Button(tools,"bullet",L["Bullet list"],function() self:ToggleBullet() end)
+    self:BuildLists(tools)
     self.bulletToolbarButton:SetPoint("LEFT",230,0)
     self.toolbarSeparators={}
     for _,offset in ipairs({78,138}) do
@@ -980,6 +1088,8 @@ function view:BuildEditor()
     editor:SetTextInsets(4,4,4,4); app.platform:Hyperlinks(editor); editor:SetHeight(1)
     self.editorScroll:SetScrollChild(editor)
     self.editorScroll:EnableMouse(true)
+    self.editorScroll:HookScript("OnMouseWheel",function()self.pendingNoteViewport=nil end)
+    self.editorScroll.bar.dragInput:HookScript("OnMouseDown",function()self.pendingNoteViewport=nil end)
     self.editorScroll:SetScript("OnMouseDown",function(_,button)
         if button ~= "LeftButton" then return end
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
@@ -990,12 +1100,14 @@ function view:BuildEditor()
         if userInput~=false then app:CommitNoteInput(frame) end
     end)
     editor:SetScript("OnMouseDown",function()
+        self.pendingNoteViewport=nil
         book:BreakUndoGroup()
-        self.textPalette:Hide(); self.colorSelection=nil
+        self.textPalette:Hide(); self.listPalette:Hide(); self.colorSelection=nil;self.listSelection=nil
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
     end)
     editor:SetScript("OnEscapePressed",function(frame)
-        if self.textPalette:IsShown() then self.textPalette:Hide() else frame:ClearFocus() end
+        if self.listPalette:IsShown() then self.listPalette:Hide()
+        elseif self.textPalette:IsShown() then self.textPalette:Hide() else frame:ClearFocus() end
     end)
     editor:SetScript("OnTabPressed",function(frame) frame:Insert("    "); app:CommitNoteInput(frame) end)
     editor:SetScript("OnKeyDown",function(frame,key)
@@ -1014,6 +1126,7 @@ function view:BuildEditor()
         if key=="ENTER" or key=="NUMPADENTER" then self.bulletEnter=nil end
     end)
     editor:SetScript("OnCursorChanged",function(_,_,y,_,height)
+        if self.writing or not self.root:IsShown() or (not self.revealSearchMatch and (self.animation or self.pendingNoteViewport or not editor:HasFocus())) then return end
         local top,position=-y,self.editorScroll:GetVerticalScroll()
         if top<position then self.editorScroll:SetVerticalScroll(math.max(0,top))
         elseif top+height>position+self.editorScroll:GetHeight() then
@@ -1024,7 +1137,7 @@ end
 
 function view:BuildPopovers()
     self.picker=CreateFrame("Frame",nil,UIParent)
-    self.picker:SetPoint("TOPLEFT",self.listButton,"BOTTOMLEFT",0,-4); self.picker:SetSize(268,240)
+    self.picker:SetPoint("TOPLEFT",self.listButton,"BOTTOMLEFT",0,-4); self.picker:SetSize(394,240)
     self.picker:SetFrameStrata("DIALOG"); self.picker:SetClampedToScreen(true)
     self.picker:SetFrameLevel(self.header:GetFrameLevel()+60); self.picker:EnableMouse(true)
     self.listShade=CreateFrame("Button",nil,self.root)
@@ -1042,7 +1155,7 @@ function view:BuildPopovers()
     local scroll=skin:ScrollFrame(self.picker)
     self.listScroll=scroll
     scroll:SetPoint("TOPLEFT",8,-8); scroll:SetPoint("BOTTOMRIGHT",-8,8)
-    self.listBody=CreateFrame("Frame",nil,scroll); self.listBody:SetSize(252,1); scroll:SetScrollChild(self.listBody)
+    self.listBody=CreateFrame("Frame",nil,scroll); self.listBody:SetSize(378,1); scroll:SetScrollChild(self.listBody)
     scroll.contentHeight=function() return self.listBody:GetHeight() end
     self.searchPanel=CreateFrame("Frame",nil,self.header)
     self.searchPanel:SetPoint("TOPLEFT",self.searchButton,"BOTTOMLEFT",0,-8)
@@ -1145,6 +1258,12 @@ function view:LayoutSettings()
     end
     buttonWidth=math.min(width,math.ceil(buttonWidth*1.1))
     for _,row in ipairs(self.settingsRows) do
+        if row.separator then
+            row.separator:ClearAllPoints();row.separator:SetPoint("TOPLEFT",0,-y-5)
+            row.separator:SetPoint("TOPRIGHT",0,-y-5);row.separator:SetHeight(1)
+            app.platform:Color(row.separator,skin.colors.border)
+            y=y+18
+        end
         row.button.label:SetWidth(math.max(1,buttonWidth-16));row.button.label:SetHeight(0)
         local buttonTextHeight=math.ceil(row.button.label:GetStringHeight())
         row.button.label:SetHeight(buttonTextHeight)
@@ -1223,17 +1342,22 @@ function view:BuildSettings()
         [L["Style"]]=L["Switch between Modern, Classic and Forever theme."],
         [L["Background color"]]=L["Change this style's background color."],
         [L["Accent color"]]=L["Change this style's highlight color."],
-        [L["Automatic bullet lists"]]=L["Continue bullet lists when pressing Enter."],
+        [L["Automatic lists"]]=L["Continue bullet or numbered lists when pressing Enter."],
         [L["Previous/next buttons"]]=L["Show buttons for the previous and next note."],
         [L["Note Footer"]]=L["Show a bar at the bottom with information such as line count and storage usage."],
         [L["Appearance"]]=L["Reset styles and colors without changing notes."],
         [L["Keep deleted notes"]]=L["Choose how long deleted notes can be restored."],
         [L["Deleted notes"]]=L["Restores deleted notes for this character and shared notes."],
+        [L["Font"]]=L["Choose the font for note text."],
+        [L["Font size"]]=L["Choose the font size for note text."],
     }
     local function setting(caption,value,callback,values)
         local label=skin:Label(card,caption)
         label:SetJustifyH("LEFT");label:SetWordWrap(true);label:SetNonSpaceWrap(true)
-        local button=skin:Button(card,nil,settingTips[caption],function() callback();self:UpdateSettings() end,64)
+        local button=skin:Button(card,nil,settingTips[caption],function()
+            if self.fontMenu then self.fontMenu:Hide() end
+            callback();self:UpdateSettings()
+        end,64)
         button.label=skin:Label(button,"");button.label:SetPoint("CENTER");button.label:SetJustifyH("CENTER")
         button.label:SetWordWrap(true);button.label:SetNonSpaceWrap(true)
         self.settingsRows[#self.settingsRows+1]={caption=label,button=button,value=value,values=values}
@@ -1266,7 +1390,7 @@ function view:BuildSettings()
     end
     colorPreview(self.backgroundButton,skin.colors.editor)
     colorPreview(self.accentButton,skin.colors.blue)
-    self.bulletButton=setting(L["Automatic bullet lists"],function() return self.options.automaticBullets and L["On"] or L["Off"] end,function()
+    self.bulletButton=setting(L["Automatic lists"],function() return self.options.automaticBullets and L["On"] or L["Off"] end,function()
         self.options.automaticBullets=not self.options.automaticBullets
     end,toggles)
     self.navigationButton=setting(L["Previous/next buttons"],function() return self.options.showNoteNavigation and L["On"] or L["Off"] end,function()
@@ -1282,6 +1406,7 @@ function view:BuildSettings()
     self.resetAppearanceButton.warning=true;skin:ButtonState(self.resetAppearanceButton)
     local periods={string.format(L["%d days"],0),string.format(L["%d days"],7),string.format(L["%d days"],30)}
     self.retentionButton=setting(L["Keep deleted notes"],function() return string.format(L["%d days"],book:RetentionDays()) end,function()
+        if self.fontMenu then self.fontMenu:Hide() end
         self.retentionMenu:SetScale(self.options.scale)
         show(self.retentionMenu,not self.retentionMenu:IsShown())
     end,periods)
@@ -1308,11 +1433,84 @@ function view:BuildSettings()
         menu:Hide()
         if book:DeletedCount()>0 then StaticPopup_Show("SIMPLENOTEPAD_RESTORE") end
     end,{L["Restore all"]})
+    self.fontButton=setting(L["Font"],function() return self.options.noteFont~="" and self.options.noteFont or L["Default"] end,function()
+        self:ShowFontMenu(false)
+    end)
+    self.fontSizeButton=setting(L["Font size"],function() return string.format("%.0f",self.options.noteFontSize>0 and self.options.noteFontSize or app.fonts.defaultSize) end,function()
+        self:ShowFontMenu(true)
+    end,{"32"})
+    local rows={}
+    for _,row in ipairs(self.settingsRows)do rows[row.button]=row end
+    local groups={
+        {self.styleButton,self.backgroundButton,self.accentButton},
+        {self.fontButton,self.fontSizeButton,self.bulletButton},
+        {self.lockButton,self.minimapButton,self.badgeStyleButton,self.navigationButton,self.metricsButton},
+        {self.retentionButton,self.restoreDeletedButton},
+        {self.resetAppearanceButton},
+    }
+    self.settingsRows={}
+    for index,group in ipairs(groups)do
+        for position,button in ipairs(group)do
+            local row=rows[button]
+            if index>1 and position==1 then row.separator=card:CreateTexture(nil,"ARTWORK") end
+            self.settingsRows[#self.settingsRows+1]=row
+        end
+    end
     local about=skin:Label(card,"SimpleNotepad "..app.version.." "..string.format(L["by %s"],"sAks"),true)
     self.settingsAbout=about;about:SetJustifyH("CENTER");about:SetWordWrap(true);about:SetNonSpaceWrap(true)
     settingsScroll:HookScript("OnSizeChanged",function() self:LayoutSettings() end)
     self:UpdateSettings()
     self.preferences:Hide()
+end
+
+function view:ShowFontMenu(size)
+    if self.fontMenu then self.fontMenu:Hide() end
+    local menu=self.fontMenu
+    if not menu then
+        menu=CreateFrame("Frame",nil,UIParent);self.fontMenu=menu
+        menu:SetFrameStrata("DIALOG");menu:SetFrameLevel(self.header:GetFrameLevel()+50)
+        menu:SetClampedToScreen(true);menu:EnableMouse(true)
+        skin:Fill(menu,skin.colors.rail);skin:Outline(menu)
+        menu.scroll=skin:ScrollFrame(menu)
+        menu.scroll:SetPoint("TOPLEFT",4,-4);menu.scroll:SetPoint("BOTTOMRIGHT",-20,4)
+        menu.body=CreateFrame("Frame",nil,menu.scroll);menu.scroll:SetScrollChild(menu.body)
+        menu.buttons={}
+    end
+    self.retentionMenu:Hide()
+    menu:ClearAllPoints();menu:SetPoint("TOPRIGHT",size and self.fontSizeButton or self.fontButton,"BOTTOMRIGHT",0,-4)
+    menu:SetScale(self.options.scale)
+    local values=size and {0} or app.fonts:Names()
+    if size then for value=8,32 do values[#values+1]=value end end
+    local width=size and 100 or math.min(280,math.max(140,self.root:GetWidth()-20))
+    local offset=0
+    menu.body:SetWidth(width-24)
+    for _,button in ipairs(menu.buttons) do button:Hide() end
+    for index,value in ipairs(values) do
+        local button=menu.buttons[index]
+        if not button then
+            button=skin:Button(menu.body,nil,nil,function(control)
+                self.options[control.sizeChoice and "noteFontSize" or "noteFont"]=control.value
+                menu:Hide();GameTooltip:Hide();app.fonts:Apply(self);self:UpdateSettings()
+            end)
+            button.label=skin:Label(button,"");button.label:SetPoint("LEFT",6,0);button.label:SetJustifyH("LEFT")
+            button.baseFont={button.label:GetFont()}
+            button.baseFont[3]=button.baseFont[3] or ""
+            button.label:SetWordWrap(true);button.label:SetNonSpaceWrap(true)
+            menu.buttons[index]=button
+        end
+        local label=(value=="" or value==0) and L["Default"] or tostring(value)
+        button.value,button.sizeChoice,button.tooltip=value,size,label
+        if size then button.label:SetFont(unpack(button.baseFont))
+        else app.fonts:Preview(button.label,value,button.baseFont[2],button.baseFont[3]) end
+        button.label:SetText(label);button.label:SetWidth(width-40)
+        button.label:SetHeight(0)
+        local height=math.max(28,math.ceil(button.label:GetStringHeight())+8)
+        button.label:SetHeight(height-8)
+        button:ClearAllPoints();button:SetPoint("TOPLEFT",0,-offset);button:SetSize(width-24,height);button:Show()
+        offset=offset+height+2
+    end
+    menu.body:SetHeight(offset);menu:SetSize(width,math.min(240,offset)+8)
+    menu.scroll:SetVerticalScroll(0);menu.scroll:UpdateScrollBar();menu:Show()
 end
 
 function view:ChooseColor(key, fallback)
@@ -1377,7 +1575,7 @@ function app:BuildWindow()
     view.content:SetFrameLevel(view.root:GetFrameLevel()+3)
     app.platform:Clip(view.content)
     view.backgroundFill=skin:Fill(view.content,skin.colors.editor)
-    view:BuildHeader(); view:BuildTabs(); view:BuildEditor(); view:BuildPopovers(); view:BuildSettings()
+    view:BuildHeader(); view:BuildTabs(); view:BuildEditor(); app.fonts:Start(view); view:BuildPopovers(); view:BuildSettings()
     if self.BuildSharingWindow then self:BuildSharingWindow() end
     view.badge=skin:Button(UIParent,nil,L["Restore SimpleNotepad"],function()
         if not view.badge.dragged then view:Animate(true) end
@@ -1411,12 +1609,16 @@ function app:BuildWindow()
     grip:SetScript("OnMouseUp",function() view:SaveBounds() end)
     view.root:SetScript("OnSizeChanged",function() view:Layout() end)
     view.root:SetScript("OnMouseDown",function()
+        view.listPalette:Hide()
+        if view.fontMenu then view.fontMenu:Hide() end
         view.retentionMenu:Hide()
         view:CloseSearch(); view.picker:Hide(); view:CommitRename()
-        if view.mode == "note" then view.editor:SetFocus(); view.editor:SetCursorPosition(#view.editor:GetText()) end
+        if view.mode == "note" and not book:Current().readOnly then view.editor:SetFocus(); view.editor:SetCursorPosition(#view.editor:GetText()) end
     end)
     view.root:SetScript("OnUpdate",function(_,elapsed) view:Tick(elapsed) end)
     view.root:SetScript("OnHide",function()
+        view.listPalette:Hide();view.listSelection=nil
+        if view.fontMenu then view.fontMenu:Hide() end
         view:CommitRename(true)
         view.retentionMenu:Hide()
         view:EndTabDrag();view.picker:Hide();view:UpdateInputFocus()
@@ -1426,7 +1628,10 @@ function app:BuildWindow()
         if event=="GLOBAL_MOUSE_DOWN" then view:ReleaseWorldFocus() end
     end)
     for _,input in ipairs({view.editor,view.search,view.rename}) do
-        input:HookScript("OnEditFocusGained",function() view:UpdateInputFocus() end)
+        input:HookScript("OnEditFocusGained",function()
+            if input==view.editor and book:Current().readOnly then input:ClearFocus() end
+            view:UpdateInputFocus()
+        end)
         input:HookScript("OnEditFocusLost",function() view:UpdateInputFocus() end)
         input:HookScript("OnHide",function() view:UpdateInputFocus() end)
     end

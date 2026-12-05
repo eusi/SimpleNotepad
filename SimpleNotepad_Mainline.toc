@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: SimpleNotepad
 ## Author: sAks
 ## Notes: A simple in-game notepad for World of Warcraft.
@@ -12,14 +12,18 @@
 ## Notes-koKR: 월드 오브 워크래프트용 간편한 메모장입니다.
 ## Notes-zhCN: 一个简洁的魔兽世界游戏内记事本。
 ## Notes-zhTW: 一個簡潔的魔獸世界遊戲內記事本。
-## Version: 0.10.0
+## Version: 1.0.0
 ## SavedVariables: SimpleNotepad_DB
 ## SavedVariablesPerCharacter: SimpleNotepad_CharacterDB
 ## IconTexture: Interface\AddOns\SimpleNotepad\Media\logo.tga
 
+Libs\LibStub.lua
+Libs\CallbackHandler-1.0.lua
+Libs\LibSharedMedia-3.0.lua
 Localization.lua
 Platform.lua
 Notebook.lua
+Fonts.lua
 Sharing.lua
 Appearance.lua
 Window.lua

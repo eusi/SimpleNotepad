@@ -96,11 +96,11 @@ function journal:LoadCharacter(account, character)
         local shared = account.sharedNotes[reference.sharedId]
         local page = setmetatable({}, {
             __index = function(_, key)
-                if key == "name" or key == "body" then return shared[key] end
+                if key == "name" or key == "body" or key=="readOnly" then return shared[key] end
                 return reference[key]
             end,
             __newindex = function(_, key, value)
-                if key == "name" or key == "body" then shared[key] = value
+                if key == "name" or key == "body" or key=="readOnly" then shared[key] = value
                 else reference[key] = value end
             end,
         })
@@ -170,11 +170,11 @@ function journal:SetShared(index, enabled)
     local page
     if enabled then
         local id=NextSharedId(self.account)
-        self.account.sharedNotes[id] = {name = old.name, body = old.body}
+        self.account.sharedNotes[id] = {name = old.name, body = old.body,readOnly=old.readOnly}
         page = self.attachShared({sharedId = id, open = old.open})
     else
         local reference = self.sharedRefs[old]
-        page = {name = old.name, body = old.body, open = old.open}
+        page = {name = old.name, body = old.body, open = old.open,readOnly=old.readOnly}
         self.account.sharedNotes[reference.sharedId] = nil
         self.sharedRefs[old] = nil
     end
@@ -247,7 +247,7 @@ function journal:ArchiveDeleted(index)
     if self:RetentionDays()==0 then return end
     local page=self.data.pages[index]
     local owner=self:IsShared(index) and self.account or (self.character or self.data)
-    owner.deletedNotes[#owner.deletedNotes+1]={name=page.name,body=page.body,deletedAt=GetServerTime()}
+    owner.deletedNotes[#owner.deletedNotes+1]={name=page.name,body=page.body,deletedAt=GetServerTime(),readOnly=page.readOnly}
 end
 
 -- Recovery preserves existing content; limits apply to new notes and growing text.
@@ -261,10 +261,10 @@ function journal:RestoreDeleted()
         for _,note in ipairs(store.owner.deletedNotes) do
             if Recoverable(note) then
                 count=count+1
-                local page={name=note.name,body=note.body,open=false}
+                local page={name=note.name,body=note.body,open=false,readOnly=note.readOnly}
                 if store.shared then
                     local id=NextSharedId(self.account)
-                    self.account.sharedNotes[id]={name=note.name,body=note.body}
+                    self.account.sharedNotes[id]={name=note.name,body=note.body,readOnly=note.readOnly}
                     page=self.attachShared({sharedId=id,open=false})
                 end
                 self.data.pages[#self.data.pages+1]=page
@@ -291,6 +291,10 @@ function journal:Load(database, account, character, references)
     end
     local options=database.options
     options.automaticBullets=options.automaticBullets==true
+    options.listStyle=options.listStyle=="numbered" and "numbered" or "bullet"
+    if type(options.noteFont)~="string" then options.noteFont="" end
+    local fontSize=tonumber(options.noteFontSize)
+    options.noteFontSize=fontSize and fontSize==fontSize and fontSize>0 and math.floor(math.max(8,math.min(32,fontSize))) or 0
     options.showNoteNavigation=options.showNoteNavigation==true
     options.showNoteMetrics=options.showNoteMetrics==true
     options.deletedNoteDays=self:RetentionDays()
@@ -323,6 +327,7 @@ function journal:Load(database, account, character, references)
         if page.open and not seen[index] then order[#order+1]=index end
     end
     database.tabOrder=order
+    for _,page in ipairs(database.pages)do page.readOnly=page.readOnly==true end
     self:SyncPages()
     self:PurgeDeleted()
 end
@@ -333,6 +338,7 @@ end
 
 function journal:Record(body,group,cursor)
     local page = self:Current()
+    if page.readOnly then return false,"This note is read-only." end
     if page.body == body then return true end
     local ok,key,value=self:CheckBody(body,page.body)
     if not ok then return false,key,value end
@@ -355,6 +361,7 @@ end
 
 function journal:Restore(direction)
     local page = self:Current()
+    if page.readOnly then return false end
     local track = snapshots[page]
     if not track then return end
     self:BreakUndoGroup()
@@ -425,6 +432,7 @@ function journal:Close(index)
 end
 
 function journal:Rename(index, name)
+    if self.data.pages[index] and self.data.pages[index].readOnly then return false,"This note is read-only." end
     name = name:match("^%s*(.-)%s*$")
     if name == "" or not self.data.pages[index] then return false end
     local ok,key,value=self:CheckTitle(name,self.data.pages[index].name)
@@ -531,6 +539,72 @@ function formatting:Color(text,first,last,color)
     local result=prefix..table.concat(selected).."|r"..table.concat(active)..text:sub(last+1)
     return result,#prefix,#prefix+#table.concat(selected)
 end
+function formatting:LineRange(text,first,last)
+    first=math.max(0,math.min(#text,first or 0))
+    last=math.max(first,math.min(#text,last or first))
+    local start=first-#(text:sub(1,first):match("[^\n]*$") or "")
+    -- An exclusive selection endpoint at the next line does not select that line.
+    local endpoint=last>first and last-1 or last
+    local finish=(text:find("\n",endpoint+1,true) or (#text+1))-1
+    return start,finish
+end
+
+local function listPrefix(line)
+    local plain=line:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+    local indent=plain:match("^[ \t]*")
+    local rest=plain:sub(#indent+1)
+    local marker=rest:match("^%-[ \t]+")
+    local style=marker and "bullet" or nil
+    if not marker then marker=rest:match("^%d+%.[ \t]+");style=marker and "numbered" or nil end
+    return #indent,marker or "",style,plain:match("%S")~=nil
+end
+
+local function replaceListPrefix(line,indent,marker,replacement,cursor)
+    local result,visible,inserted,delta={},0,false,0
+    for _,part in ipairs(tokens(line)) do
+        local escape=part.text=="|r" or part.text:match("^|c%x%x%x%x%x%x%x%x$")
+        if not escape then
+            if not inserted and visible>=indent then
+                result[#result+1]=replacement;inserted=true
+                if cursor and cursor>=part.first then delta=delta+#replacement end
+            end
+            if visible>=indent and visible<indent+#marker then
+                if cursor then delta=delta-math.max(0,math.min(#part.text,cursor-part.first)) end
+            else result[#result+1]=part.text end
+            visible=visible+#part.text
+        else result[#result+1]=part.text end
+    end
+    if not inserted then
+        result[#result+1]=replacement
+        if cursor and cursor>=#line then delta=delta+#replacement end
+    end
+    return table.concat(result),cursor and math.max(0,cursor+delta)
+end
+
+function formatting:List(text,first,last,style)
+    local start,finish=self:LineRange(text,first,last)
+    local lines,remove={},true
+    for line in (text:sub(start+1,finish).."\n"):gmatch("(.-)\n") do
+        local indent,marker,current,nonempty=listPrefix(line)
+        lines[#lines+1]={line=line,indent=indent,marker=marker,nonempty=nonempty}
+        if (nonempty or first==last) and current~=style then remove=false end
+    end
+    local result,number,mapped={},0,first
+    for _,entry in ipairs(lines) do
+        local line=entry.line
+        if entry.nonempty or first==last then
+            number=number+1
+            local replacement=remove and "" or style=="numbered" and (number..". ") or "- "
+            local cursor
+            line,cursor=replaceListPrefix(line,entry.indent,entry.marker,replacement,first==last and first-start or nil)
+            if cursor then mapped=start+cursor end
+        end
+        result[#result+1]=line
+    end
+    local block=table.concat(result,"\n")
+    return text:sub(1,start)..block..text:sub(finish+1),start,start+#block,not remove,mapped
+end
+
 function formatting:ContinueBullet(before,after,cursor)
     -- Only a single typed newline continues a list; paste/replacements stay intact.
     if #after~=#before+1 then return end
@@ -543,6 +617,8 @@ function formatting:ContinueBullet(before,after,cursor)
     local line=preceding:match("([^\n]*)$")
     local plain=line:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
     local indent,content=plain:match("^([ \t]*)%-[ \t]+(.*)$")
+    local number
+    if not indent then indent,number,content=plain:match("^([ \t]*)(%d+)%.[ \t]+(.*)$") end
     if not indent then return end
     if content:match("^%s*$") then
         -- A second Enter finishes the list. Keep any color escapes balanced.
@@ -554,6 +630,11 @@ function formatting:ContinueBullet(before,after,cursor)
         local prefix=preceding:sub(1,#preceding-#line)..escapes
         return prefix..before:sub(position),#prefix
     end
-    local prefix=after:sub(1,position)..indent.."- "
+    local marker="- "
+    if number then
+        local head,nines=number:match("^(.-)(9*)$")
+        marker=(head=="" and "1" or head:sub(1,-2)..(tonumber(head:sub(-1))+1))..string.rep("0",#nines)..". "
+    end
+    local prefix=after:sub(1,position)..indent..marker
     return prefix..after:sub(position+1),#prefix
 end

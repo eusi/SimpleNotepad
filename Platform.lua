@@ -1,4 +1,5 @@
 local addonName, app = ...
+app.addonName=addonName
 local platform = {}
 app.platform = platform
 local clientInterface=GetBuildInfo and select(4,GetBuildInfo())

@@ -3,9 +3,9 @@
 
 An in-game notepad for notes, reminders, and useful links.
 
-**Clients:** Retail, Classic Era (Hardcore/SoD), TBC Anniversary, Mists Classic, and Forever.
-
 <img width="800" height="349" alt="111" src="https://github.com/user-attachments/assets/e5c7eb9c-053b-4e3d-95d8-fa556fdb20f1" />
+
+**Supported clients:** Retail, Forever, Classic Era (including Hardcore and Season of Discovery), TBC Anniversary, and Mists of Pandaria Classic.
 
 
 ## Installation
@@ -19,7 +19,9 @@ An in-game notepad for notes, reminders, and useful links.
 - Character-specific and **global notes** across your characters.
 - **Share notes** with party and raid members, with a preview and accept/reject controls.
 - **Undo/redo, copy/paste**, and clickable **WoW links**.
-- **Text coloring** and optional automatic **bullet lists**.
+- **Text coloring**, **bullet lists** and **numbered lists**.
+- **Custom fonts and text sizes** for comfortable reading.
+- **Read-only notes** to prevent accidental edits.
 - Reopen, rename, delete and recover notes.
 - **Search notes** and text.
 - **Movable, resizable window** with saved layout.
@@ -27,6 +29,8 @@ An in-game notepad for notes, reminders, and useful links.
 - Optional draggable minimap icon and configurable key bindings.
 - Titan Panel, Bazooka, minimap button collectors and WoW's addon list.
 - Languages: English, German, French, Spanish, Portuguese, Italian, Russian, Korean, and Chinese.
+
+[Full changelog](https://github.com/eusi/SimpleNotepad/blob/main/CHANGELOG.md)
 
 ## Settings
 
@@ -37,6 +41,7 @@ An in-game notepad for notes, reminders, and useful links.
 - **Window lock:** Lock window position, size, and minimized button.
 - **Auto-hide:** Hide toolbar and tabs, hover at the top to reveal them.
 - **Previous/next buttons:** Show note navigation in the toolbar, off by default.
+- **Automatic lists:** Continue bullet or numbered lists with Enter.
 - **Minimap icon:** Show/hide.
 - **Minimized button:** Addon icon or SNP text.
 - **Note Footer:** Show lines, characters, and storage usage below the note.
@@ -50,10 +55,11 @@ An in-game notepad for notes, reminders, and useful links.
 - **Ctrl+Z / Ctrl+Y:** Undo / redo.
 - **Ctrl+R:** Apply the currently selected text color to selected text.
 - **Tab:** Insert four spaces.
-- **Enter:** Next search match / save note name.
+- **Enter:** Next search match / save note name / continue a list.
 - **Escape:** Close search / cancel dialog / release text focus.
 - **All notes:** Reopen, rename or delete notes, click outside the list to close it.
 - **Tabs:** Long-press and drag to reorder, closing a tab keeps its note.
+- **List button:** Apply bullets or numbers to the current or selected lines. Right-click changes the list type.
 - **+**: Create a named note.
 
 ## Sharing notes
@@ -67,7 +73,7 @@ Both players need SimpleNotepad 0.5.0 or newer and must be in the same party or 
 ## Storage
 
 - Notes, open tabs, and the selected note are saved per character.
-- Toggle the globe next to a note in **All notes** to share it across characters on the same account and client. A highlighted globe means shared; a dim globe means character-only.
+- Toggle the globe next to a note in **All notes** to share it across characters on the same account and client. A highlighted globe means shared, a dim globe means character-only.
 - Turning sharing off keeps the note on the current character and removes it from other characters on their next login. Deleting a shared note deletes it for all characters.
 - Saved on logout or `/reload`, undo/redo lasts for the current session.
 
@@ -76,11 +82,11 @@ Both players need SimpleNotepad 0.5.0 or newer and must be in the same party or 
 These limits keep your notes quick to open, edit, and share without slowing down your game.
 
 - **Notes:** 50 per character, including shared notes and closed tabs. Existing notes are kept.
-- **Text:** 32 KiB per note (~16 pages), 2 MiB per character (~1,000 pages). Formatting and special characters use more space.
+- **Text:** 32 KB per note (~16 pages), 2 MB per character (~1,000 pages). Formatting and special characters use more space.
 - **Titles:** 128 bytes (up to 128 characters).
 - **Incoming:** Five pending notes, two simultaneous transfers.
-- **Undo:** 20 steps, 1 MiB per note, 8 MiB total. Resets on `/reload` or restart.
-- **Sending:** 35 seconds between sends. Notes over 20 lines or 2 KiB show a time estimate, sending can take longer than five seconds.
+- **Undo:** 20 steps, 1 MB per note, 8 MB total. Resets on `/reload` or restart.
+- **Sending:** 35sec between sends. Notes over 20 lines/2 KB show a time estimate. Sending can take >5sec.
 
-Cheers,
+Cheers,<br>
 sAks/eusi

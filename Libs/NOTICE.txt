@@ -1,0 +1,12 @@
+LibSharedMedia-3.0 by Elkano, inspired by SurfaceLib by Haste/Otravi.
+Unmodified upstream stable release v12.1.3, SVN revision 184;
+LGPL v2.1 (LICENSE-LGPL-2.1.txt).
+Source: https://repos.wowace.com/wow/libsharedmedia-3-0/!svn/bc/184/trunk/LibSharedMedia-3.0/LibSharedMedia-3.0.lua
+
+CallbackHandler-1.0 by the Ace3 Development Team.
+Unmodified upstream stable release 1.0.9, SVN revision 27;
+BSD license (LICENSE-BSD.txt).
+Source: https://repos.wowace.com/wow/callbackhandler/!svn/bc/27/trunk/CallbackHandler-1.0/CallbackHandler-1.0.lua
+
+LibStub is in the public domain. Credits are retained in LibStub.lua.
+Source: https://repos.wowace.com/wow/libstub/trunk/LibStub.lua

@@ -728,9 +728,9 @@ local formattingTranslations={
 formattingTranslations.esMX=formattingTranslations.esES
 local formattingLocale=formattingTranslations[language]
 for index,key in ipairs(formattingKeys) do strings[key]=formattingLocale and formattingLocale[index] or key end
-local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic bullet lists","Previous/next buttons","On","Off","Icon","Modern","Reset"}
+local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic lists","Previous/next buttons","On","Off","Icon","Modern","Reset"}
 local settingsTranslations = {
-    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Aufzählungen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen"},
+    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Listen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen"},
     frFR={"Icône de minicarte","Bouton réduit","Verrouillage","Style","Apparence","Listes automatiques","Boutons précédent/suivant","Activé","Désactivé","Icône","Moderne","Réinitialiser"},
     esES={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer"},
     esMX={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer"},
@@ -859,7 +859,7 @@ local settingsTooltipKeys={
     "Switch between Modern, Classic and Forever theme.",
     "Change this style's background color.",
     "Change this style's highlight color.",
-    "Continue bullet lists when pressing Enter.",
+    "Continue bullet or numbered lists when pressing Enter.",
     "Show buttons for the previous and next note.",
     "Show a bar at the bottom with information such as line count and storage usage.",
     "Reset styles and colors without changing notes.",
@@ -876,7 +876,7 @@ local settingsTooltipTranslations={
         "Zwischen den Designs Modern, Classic und Forever wechseln.",
         "Hintergrundfarbe dieses Stils ändern.",
         "Akzentfarbe dieses Stils ändern.",
-        "Aufzählungen mit Enter automatisch fortsetzen.",
+        "Aufzählungen oder nummerierte Listen mit Enter fortsetzen.",
         "Buttons für die vorherige und nächste Notiz anzeigen.",
         "Eine Leiste am unteren Rand mit Informationen wie Zeilenzahl und Speicherbelegung anzeigen.",
         "Stile und Farben zurücksetzen; Notizen bleiben erhalten.",
@@ -891,7 +891,7 @@ local settingsTooltipTranslations={
         "Alterner entre les thèmes Modern, Classic et Forever.",
         "Changer la couleur de fond de ce style.",
         "Changer la couleur d’accent de ce style.",
-        "Continuer les listes à puces avec Entrée.",
+        "Continuer les listes à puces ou numérotées avec Entrée.",
         "Afficher les boutons de note précédente et suivante.",
         "Afficher une barre en bas avec des informations comme le nombre de lignes et l’espace utilisé.",
         "Réinitialiser les styles et couleurs en conservant les notes.",
@@ -906,7 +906,7 @@ local settingsTooltipTranslations={
         "Alternar entre los temas Modern, Classic y Forever.",
         "Cambiar el color de fondo de este estilo.",
         "Cambiar el color de resaltado de este estilo.",
-        "Continuar las listas con viñetas al pulsar Intro.",
+        "Continuar las listas con viñetas o números al pulsar Intro.",
         "Mostrar botones para la nota anterior y siguiente.",
         "Mostrar una barra inferior con información como el número de líneas y el espacio utilizado.",
         "Restablecer estilos y colores conservando las notas.",
@@ -921,7 +921,7 @@ local settingsTooltipTranslations={
         "Alternar entre los temas Modern, Classic y Forever.",
         "Cambiar el color de fondo de este estilo.",
         "Cambiar el color de resaltado de este estilo.",
-        "Continuar las listas con viñetas al presionar Intro.",
+        "Continuar las listas con viñetas o números al presionar Intro.",
         "Mostrar botones para la nota anterior y siguiente.",
         "Mostrar una barra inferior con información como el número de líneas y el espacio utilizado.",
         "Restablecer estilos y colores conservando las notas.",
@@ -936,7 +936,7 @@ local settingsTooltipTranslations={
         "Alternar entre os temas Modern, Classic e Forever.",
         "Alterar a cor de fundo deste estilo.",
         "Alterar a cor de destaque deste estilo.",
-        "Continuar listas com marcadores ao pressionar Enter.",
+        "Continuar listas com marcadores ou números ao pressionar Enter.",
         "Mostrar botões para a nota anterior e seguinte.",
         "Mostrar uma barra inferior com informações como o número de linhas e o espaço utilizado.",
         "Redefinir estilos e cores sem alterar as notas.",
@@ -951,7 +951,7 @@ local settingsTooltipTranslations={
         "Passa tra i temi Modern, Classic e Forever.",
         "Cambia il colore di sfondo di questo stile.",
         "Cambia il colore di risalto di questo stile.",
-        "Continua gli elenchi puntati premendo Invio.",
+        "Continua gli elenchi puntati o numerati premendo Invio.",
         "Mostra i pulsanti per la nota precedente e successiva.",
         "Mostra una barra in basso con informazioni come il numero di righe e lo spazio utilizzato.",
         "Ripristina stili e colori senza modificare le note.",
@@ -966,7 +966,7 @@ local settingsTooltipTranslations={
         "Переключаться между темами Modern, Classic и Forever.",
         "Изменить цвет фона этого стиля.",
         "Изменить цвет выделения этого стиля.",
-        "Продолжать маркированные списки нажатием Enter.",
+        "Продолжать маркированные или нумерованные списки нажатием Enter.",
         "Показать кнопки предыдущей и следующей заметки.",
         "Показать нижнюю панель с информацией, например числом строк и занятым местом.",
         "Сбросить стили и цвета, сохранив заметки.",
@@ -981,7 +981,7 @@ local settingsTooltipTranslations={
         "Modern, Classic, Forever 테마를 전환합니다.",
         "현재 스타일의 배경색을 변경합니다.",
         "현재 스타일의 강조색을 변경합니다.",
-        "Enter를 누르면 글머리 기호 목록을 이어갑니다.",
+        "Enter를 누르면 글머리 기호 또는 번호 목록을 이어갑니다.",
         "이전 및 다음 메모 버튼을 표시합니다.",
         "줄 수와 저장 공간 사용량 등의 정보를 하단 표시줄에 표시합니다.",
         "메모를 유지하고 스타일과 색상을 초기화합니다.",
@@ -996,7 +996,7 @@ local settingsTooltipTranslations={
         "切换 Modern、Classic 和 Forever 主题。",
         "更改当前样式的背景颜色。",
         "更改当前样式的强调颜色。",
-        "按回车键时自动继续项目符号列表。",
+        "按回车键时自动继续项目符号或编号列表。",
         "显示上一条和下一条笔记按钮。",
         "在底部显示信息栏，提供行数、存储用量等信息。",
         "重置样式和颜色，保留所有笔记。",
@@ -1011,7 +1011,7 @@ local settingsTooltipTranslations={
         "切換 Modern、Classic 和 Forever 主題。",
         "變更目前樣式的背景顏色。",
         "變更目前樣式的強調顏色。",
-        "按 Enter 鍵時自動繼續項目符號清單。",
+        "按 Enter 鍵時自動繼續項目符號或編號清單。",
         "顯示上一則和下一則筆記按鈕。",
         "在底部顯示資訊列，提供行數、儲存用量等資訊。",
         "重設樣式和顏色，保留所有筆記。",
@@ -1022,6 +1022,54 @@ local settingsTooltipTranslations={
 }
 local settingsTooltips=settingsTooltipTranslations[language] or settingsTooltipKeys
 for index,key in ipairs(settingsTooltipKeys) do strings[key]=settingsTooltips[index] end
+local fontKeys={"Font","Font size","Default","Choose the font for note text.","Choose the font size for note text."}
+local fontTranslations={
+    enUS=fontKeys,enGB=fontKeys,
+    deDE={"Schriftart","Schriftgröße","Standard","Schriftart für den Notiztext wählen.","Schriftgröße für den Notiztext wählen."},
+    frFR={"Police","Taille de police","Par défaut","Choisir la police du texte des notes.","Choisir la taille du texte des notes."},
+    esES={"Fuente","Tamaño de fuente","Predeterminado","Elegir la fuente del texto de las notas.","Elegir el tamaño del texto de las notas."},
+    esMX={"Fuente","Tamaño de fuente","Predeterminado","Elegir la fuente del texto de las notas.","Elegir el tamaño del texto de las notas."},
+    ptBR={"Fonte","Tamanho da fonte","Padrão","Escolher a fonte do texto das notas.","Escolher o tamanho do texto das notas."},
+    itIT={"Carattere","Dimensione carattere","Predefinito","Scegli il carattere del testo delle note.","Scegli la dimensione del testo delle note."},
+    ruRU={"Шрифт","Размер шрифта","По умолчанию","Выбрать шрифт текста заметок.","Выбрать размер текста заметок."},
+    koKR={"글꼴","글꼴 크기","기본값","메모 본문의 글꼴을 선택합니다.","메모 본문의 글꼴 크기를 선택합니다."},
+    zhCN={"字体","字号","默认","选择笔记正文的字体。","选择笔记正文的字号。"},
+    zhTW={"字型","字型大小","預設","選擇筆記內文的字型。","選擇筆記內文的字型大小。"},
+}
+local fontLocale=fontTranslations[language] or fontKeys
+for index,key in ipairs(fontKeys) do strings[key]=fontLocale[index] end
+local taskKeys={"This note is read-only.","Read-only","Read-only. Click to allow editing.","Editable. Click to protect this note."}
+local taskTranslations={
+ enUS=taskKeys,enGB=taskKeys,
+ deDE={"Diese Notiz ist schreibgeschützt.","Schreibgeschützt","Schreibgeschützt. Klicken, um Bearbeitung zu erlauben.","Bearbeitbar. Klicken, um diese Notiz zu schützen."},
+ frFR={"Cette note est en lecture seule.","Lecture seule","Lecture seule. Cliquer pour autoriser les modifications.","Modifiable. Cliquer pour protéger cette note."},
+ esES={"Esta nota es de solo lectura.","Solo lectura","Solo lectura. Haz clic para permitir cambios.","Editable. Haz clic para proteger esta nota."},
+ esMX={"Esta nota es de solo lectura.","Solo lectura","Solo lectura. Haz clic para permitir cambios.","Editable. Haz clic para proteger esta nota."},
+ ptBR={"Esta nota é somente leitura.","Somente leitura","Somente leitura. Clique para permitir alterações.","Editável. Clique para proteger esta nota."},
+ itIT={"Questa nota è di sola lettura.","Sola lettura","Sola lettura. Clicca per consentire le modifiche.","Modificabile. Clicca per proteggere questa nota."},
+ ruRU={"Эта заметка доступна только для чтения.","Только чтение","Только чтение. Нажмите, чтобы разрешить редактирование.","Редактирование разрешено. Нажмите, чтобы защитить заметку."},
+ koKR={"읽기 전용 메모입니다.","읽기 전용","읽기 전용입니다. 클릭하면 편집할 수 있습니다.","편집 가능합니다. 클릭하면 메모를 보호합니다."},
+ zhCN={"此笔记为只读。","只读","只读。点击允许编辑。","可编辑。点击保护此笔记。"},
+ zhTW={"此筆記為唯讀。","唯讀","唯讀。點擊允許編輯。","可編輯。點擊保護此筆記。"},
+}
+local tasks=taskTranslations[language] or taskKeys
+for index,key in ipairs(taskKeys)do strings[key]=tasks[index]end
+local listKeys={"Numbered list","Right-click to choose bullets or numbers.","Left-click to apply."}
+local listTranslations={
+ enUS=listKeys,enGB=listKeys,
+ deDE={"Nummerierte Liste","Rechtsklick: Aufzählung oder Nummerierung wählen.","Linksklick zum Anwenden."},
+ frFR={"Liste numérotée","Clic droit pour choisir puces ou numéros.","Clic gauche pour appliquer."},
+ esES={"Lista numerada","Clic derecho para elegir viñetas o números.","Clic izquierdo para aplicar."},
+ esMX={"Lista numerada","Clic derecho para elegir viñetas o números.","Clic izquierdo para aplicar."},
+ ptBR={"Lista numerada","Clique direito para escolher marcadores ou números.","Clique esquerdo para aplicar."},
+ itIT={"Elenco numerato","Clic destro per scegliere punti o numeri.","Clic sinistro per applicare."},
+ ruRU={"Нумерованный список","Правый щелчок: выбрать маркеры или номера.","Левый щелчок: применить."},
+ koKR={"번호 목록","오른쪽 클릭으로 글머리 기호나 번호를 선택합니다.","왼쪽 클릭으로 적용합니다."},
+ zhCN={"编号列表","右键点击选择项目符号或编号。","左键点击应用。"},
+ zhTW={"編號清單","右鍵點擊選擇項目符號或編號。","左鍵點擊套用。"},
+}
+local listLocale=listTranslations[language] or listKeys
+for index,key in ipairs(listKeys)do strings[key]=listLocale[index]end
 app.L = strings
 local metricsKeys={"Lines: %d · Chars: %d/%d* · %d%%","%dL %d/%d* %d%%",
     "Up to %d characters per note. The limit is %d bytes; UTF-8 and formatting need additional space. Counts include formatting codes and explicit line breaks, not wrapped lines."}
@@ -1096,6 +1144,13 @@ for key,letter in pairs({["Undo (Ctrl+Z)"]="Z",["Redo (Ctrl+Y)"]="Y"}) do
 end
 local colorTip="Text color: left-click to apply, right-click for palette."
 local colorInstructions=formattingLocale and formattingLocale[2] or "Left-click to apply, right-click for palette."
+-- Translations separate the left/right instructions with a comma.
+local comma,ending=colorInstructions:find(",",1,true)
+if not comma then comma,ending=colorInstructions:find("，",1,true) end
+if comma then
+    local spacing,right=colorInstructions:sub(ending+1):match("^(%s*)(.*)$")
+    colorInstructions=colorInstructions:sub(1,ending)..spacing.."|cffff4040"..right.."|r"
+end
 strings[colorTip]=strings["Text color"].." (CTRL + R)\n"..colorInstructions
 
 local folded = {}
