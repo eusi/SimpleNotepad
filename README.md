@@ -22,7 +22,7 @@ An in-game notepad for notes, reminders, and useful links.
 - **Text coloring**, **bullet lists** and **numbered lists**.
 - **Custom fonts and text sizes** for comfortable reading.
 - **Read-only notes** to prevent accidental edits.
-- Reopen, rename, delete and recover notes.
+- Reopen, rename, delete and even **recover** (deleted) notes.
 - **Search notes** and text.
 - **Movable, resizable window** with saved layout.
 - **Minimize** to a draggable icon button.
@@ -52,6 +52,7 @@ An in-game notepad for notes, reminders, and useful links.
 - `/snp`, `/sn`, `/simplenotepad`: Show/hide.
 - `/snp search`: Toggle search.
 - **Ctrl+F / Ctrl+N:** Search / new note.
+- **Ctrl+C / Ctrl+X / Ctrl+V:** Copy / cut / paste, keeping text colors within SimpleNotepad.
 - **Ctrl+Z / Ctrl+Y:** Undo / redo.
 - **Ctrl+R:** Apply the currently selected text color to selected text.
 - **Tab:** Insert four spaces.
@@ -61,6 +62,8 @@ An in-game notepad for notes, reminders, and useful links.
 - **Tabs:** Long-press and drag to reorder, closing a tab keeps its note.
 - **List button:** Apply bullets or numbers to the current or selected lines. Right-click changes the list type.
 - **+**: Create a named note.
+
+When you switch notes, each note keeps its scroll position for the current session.
 
 ## Sharing notes
 

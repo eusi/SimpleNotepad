@@ -2,7 +2,13 @@
 
 Newest changes first.
 
-## [1.0.0](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.0) — 2026-12-08
+## [1.0.1](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.1) — 2026-12-09
+
+- **FIX:** Colors preserved when copying and pasting within SimpleNotepad.
+- **FIX:** Each note keeps its scroll position when switching notes.
+- **TWEAK:** Updated icons for All Notes and bulleted lists.
+
+## [1.0.0](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.0) — 2026-12-05
 
 - **NEW:** Font and text-size settings for notes (via LibSharedMedia).
 - **NEW:** Numbered lists and list formatting for selected lines.
@@ -10,7 +16,7 @@ Newest changes first.
 - **TWEAK:** Grouped Settings.
 - **FIX:** Notes keep their scroll position when reopening the window.
 
-## [0.10.0](https://github.com/eusi/SimpleNotepad/releases/tag/v0.10.0) — 2026-12-05
+## [0.10.0](https://github.com/eusi/SimpleNotepad/releases/tag/v0.10.0) — 2026-12-03
 
 - **NEW:** Deleted-note recovery with configurable retention periods.
 - **TWEAK:** Helpful tooltips for Settings buttons.

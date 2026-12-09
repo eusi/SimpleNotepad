@@ -513,6 +513,42 @@ local function tokens(text)
     end
     return result
 end
+-- Retain active colors around a partial selection without splitting native tokens.
+function formatting:Clipboard(text,first,last)
+    if first>=last then return end
+    local active,rich,plain=nil,{},{}
+    for _,part in ipairs(tokens(text)) do
+        if part.first>=last then break end
+        if (first>part.first and first<part.last) or (last>part.first and last<part.last) then return end
+        local color=part.text:match("^|c%x%x%x%x%x%x%x%x$")
+        if part.last<=first then
+            if color then active=part.text elseif part.text=="|r" then active=nil end
+        else
+            if #rich==0 and active then rich[#rich+1]=active end
+            rich[#rich+1]=part.text
+            if not color and part.text~="|r" then plain[#plain+1]=part.text end
+            if color then active=part.text elseif part.text=="|r" then active=nil end
+        end
+    end
+    if active then rich[#rich+1]="|r" end
+    local body,visible=table.concat(rich),table.concat(plain)
+    if visible=="" or body==visible then return end
+    return {body=body,plain=visible}
+end
+
+function formatting:PasteClipboard(before,after,first,last,clip)
+    local prefix,suffix=before:sub(1,first),before:sub(last+1)
+    if after~=prefix..clip.plain..suffix then return end
+    local active
+    for _,part in ipairs(tokens(before:sub(1,last))) do
+        if part.text:match("^|c%x%x%x%x%x%x%x%x$") then active=part.text
+        elseif part.text=="|r" then active=nil end
+    end
+    -- Isolate a leading uncolored span from the destination's active color.
+    local rich="|r"..clip.body.."|r"..(active or "")
+    return prefix..rich..suffix,#prefix+#rich
+end
+
 function formatting:Color(text,first,last,color)
     if type(color)~="string" or not color:match("^%x%x%x%x%x%x$") or first>=last then return text end
     local parts=tokens(text)

@@ -3,6 +3,7 @@ local L = app.L
 local book, skin = app.journal, app.skin
 local view = {mode = "note", tabButtons = {}, rows = {}, headerProgress = 1, fade = 1}
 app.view = view
+local noteScrollPositions = setmetatable({}, {__mode = "k"})
 local HEADER_HEIGHT, TAB_HEIGHT, MIN_WIDTH, MIN_HEIGHT = 28, 22, 160, 80
 
 local function strip(text) return text:match("^%s*(.-)%s*$") end
@@ -28,7 +29,17 @@ function view:Refresh()
     self.writing=true
     local page=book:Current()
     local body=page.body
-    local reenteringNote=self.mode=="note" and self.renderedMode~="note"
+    local nextPage=self.mode=="note" and page or nil
+    local previousPage=self.editorPage
+    local changingNote=previousPage~=nextPage
+    local reenteringNote=nextPage and self.renderedMode~="note"
+    if changingNote then
+        if previousPage then
+            local scroll,bottom,range=self:NoteScrollPosition(previousPage)
+            noteScrollPositions[previousPage]={scroll=scroll,bottom=bottom,range=range}
+        end
+        self.pendingNoteViewport=nil
+    end
     if self.mode~="sharing" and self.previewNote then self:PreviewIncoming(nil) end
     show(self.editorScroll, self.mode == "note")
     show(self.preferences, self.mode == "settings")
@@ -40,7 +51,7 @@ function view:Refresh()
     if self.durationMenu and self.mode~="sharing" then self.durationMenu:Hide() end
     if self.retentionMenu and self.mode~="settings" then self.retentionMenu:Hide() end
     if self.fontMenu and self.mode~="settings" then self.fontMenu:Hide() end
-    self.editorPage=self.mode=="note" and page or nil
+    self.editorPage=nextPage
     -- Populate only after showing and sizing the editor. Hidden multiline
     -- edit boxes can emit non-user changes while their layout is rebuilt.
     if self.mode=="note" then
@@ -62,6 +73,14 @@ function view:Refresh()
     skin:UpdateLimitButton(self.textColorButton,editable and self.mode=="note")
     self.editor:EnableMouse(editable);self.editor:EnableKeyboard(editable)
     if not editable then self.editor:ClearFocus() end
+    if changingNote and nextPage then
+        local saved=noteScrollPositions[page]
+        self.pendingNoteViewport={page=page,body=body,scroll=saved and saved.scroll or 0,
+            bottom=saved and saved.bottom,range=saved and saved.range,elapsed=0}
+        -- SetText can leave the native scroll child on the old note's range.
+        self.editorScroll:UpdateScrollChildRect()
+        self:RestoreNoteViewport()
+    end
 end
 
 function view:PopulateEditor(body,rebuild)
@@ -85,7 +104,9 @@ end
 
 function app:CommitNoteInput(editor,discrete)
     if editor==view.editor and not view.writing and view.mode=="note" and view.editorPage==book:Current() then
+        view.pendingNoteViewport=nil
         local before=book:Current().body
+        view:RestoreClipboardPaste(editor,before)
         if view.bulletEnter and view.options.automaticBullets then
             local newlinePosition=view.bulletEnter
             view.bulletEnter=nil
@@ -267,7 +288,7 @@ function view:Find()
     page=book:Current()
     self.searchState={query=folded,page=page,body=page.body,last=last}
     if first then
-        self.pendingNoteViewport=nil;self.revealSearchMatch=true
+        self.pendingEditorRefresh=nil;self.pendingNoteViewport=nil;self.revealSearchMatch=true
         self.editor:SetCursorPosition(last); self.editor:HighlightText(first-1, last)
         self.revealSearchMatch=nil
     end
@@ -642,17 +663,31 @@ function view:SaveBounds()
     self.options.height=self.root:GetHeight()
 end
 
+function view:NoteScrollPosition(page)
+    local saved=self.pendingNoteViewport
+    if saved and saved.page==page and saved.body==page.body then return saved.scroll,saved.bottom,saved.range end
+    if not self.root:IsShown() or (self.animation and not self.animation.opening) then
+        saved=self.hiddenNoteViewport
+        if saved and saved.page==page and saved.body==page.body then return saved.scroll,saved.bottom,saved.range end
+    end
+    local scroll,range=self.editorScroll:GetVerticalScroll(),self.editorScroll:VerticalRange()
+    return scroll,range>0 and scroll>=range-.5,range
+end
+
 function view:RestoreNoteViewport()
     local saved=self.pendingNoteViewport
     if not saved then return end
-    if self.mode~="note" or book:Current()~=saved.page or saved.page.body~=saved.body or self.editor:HasFocus() then
+    if self.mode~="note" or self.editorPage~=saved.page or book:Current()~=saved.page or saved.page.body~=saved.body then
         self.pendingNoteViewport=nil;return
     end
     local writing=self.writing;self.writing=true
-    self.editor:SetCursorPosition(math.min(saved.cursor,#saved.body))
-    self.writing=writing
-    self.editorScroll:SetVerticalScroll(math.min(saved.scroll,self.editorScroll:VerticalRange()))
+    if saved.cursor then self.editor:SetCursorPosition(math.min(saved.cursor,#saved.body)) end
+    local range=self.editorScroll:VerticalRange()
+    local offset=saved.bottom and range or math.min(saved.scroll,range)
+    if self.editorScroll:GetVerticalScroll()~=offset then self.editorScroll:SetVerticalScroll(offset) end
     self.editorScroll:UpdateScrollBar()
+    self.writing=writing
+    return range
 end
 
 function view:Animate(opening, minimized)
@@ -660,9 +695,11 @@ function view:Animate(opening, minimized)
     if self.listPalette then self.listPalette:Hide() end
     if self:CommitRename() == false then return end
     if not opening and self.mode=="note" and self.editorPage==book:Current() then
-        self.hiddenNoteViewport={page=book:Current(),body=book:Current().body,scroll=self.editorScroll:GetVerticalScroll(),cursor=self.editor:GetCursorPosition()}
+        local page=book:Current()
+        local scroll,bottom,range=self:NoteScrollPosition(page)
+        self.hiddenNoteViewport={page=page,body=page.body,scroll=scroll,bottom=bottom,range=range,cursor=self.editor:GetCursorPosition()}
     end
-    self.pendingNoteViewport=opening and self.hiddenNoteViewport or nil
+    self.pendingNoteViewport=opening and (self.pendingNoteViewport or self.hiddenNoteViewport) or nil
     self:CloseSearch(); self.picker:Hide(); self.editor:ClearFocus()
     local homeX,homeY=self.options.x or 0,self.options.y or 0
     local homeScale=self.options.scale
@@ -712,10 +749,9 @@ function view:Tick(elapsed)
         if self.mode=="note" and self.editorPage==pending.page and book:Current()==pending.page and pending.page.body==pending.body
             and not self.editor:HasFocus() and not self.searchPanel:IsShown() then
             self:PopulateEditor(pending.body,true)
+            self.editorScroll:UpdateScrollChildRect()
         end
     end
-    self:RestoreNoteViewport()
-    if not self.animation then self.pendingNoteViewport=nil end
     self:UpdateTabDrag(elapsed)
     if self.noticeTime then
         self.noticeTime = self.noticeTime-elapsed
@@ -731,6 +767,16 @@ function view:Tick(elapsed)
         local amount = elapsed/0.2
         self.headerProgress = target == 1 and math.min(1,self.headerProgress+amount) or math.max(0,self.headerProgress-amount)
         self:Layout()
+    end
+    local range=self:RestoreNoteViewport()
+    if range and not self.animation then
+        local saved=self.pendingNoteViewport
+        -- A resize can legitimately change the saved range. Allow several
+        -- layout passes for a delayed range update before accepting the clamp.
+        if saved.elapsed and saved.range and math.abs(range-saved.range)>.5 then
+            saved.elapsed=saved.elapsed+math.min(elapsed,.04)
+            if saved.elapsed>=.12 then self.pendingNoteViewport=nil end
+        else self.pendingNoteViewport=nil end
     end
     if not self.animation then return end
     local animation = self.animation
@@ -770,6 +816,33 @@ function view:CaptureColorSelection()
     if length>0 then editor:HighlightText(first,first+length) end
     self.writing=wasWriting
     if length>0 then return {page=book:Current(),body=text,first=first,last=first+length} end
+end
+
+-- Observe native copy/paste, restoring colors only after an exact text match.
+function view:CaptureClipboard(key)
+    if self.mode~="note" or book:Current().readOnly or not self.editor:HasFocus() then return end
+    local selection=self:CaptureColorSelection()
+    if key=="C" or key=="X" then
+        -- An empty selection does not replace the native clipboard.
+        if selection then self.formattedClipboard=app.formatting:Clipboard(selection.body,selection.first,selection.last) end
+    elseif key=="V" and self.formattedClipboard then
+        local cursor=self.editor:GetCursorPosition()
+        self.clipboardPaste={page=book:Current(),body=self.editor:GetText(),
+            first=selection and selection.first or cursor,last=selection and selection.last or cursor,
+            clip=self.formattedClipboard}
+    end
+end
+
+function view:RestoreClipboardPaste(editor,before)
+    local pending=self.clipboardPaste
+    self.clipboardPaste=nil
+    if not pending or pending.page~=book:Current() or pending.body~=before then return end
+    local text,cursor=app.formatting:PasteClipboard(before,editor:GetText(),pending.first,pending.last,pending.clip)
+    if not text then return end
+    local wasWriting=self.writing;self.writing=true
+    editor:SetText(text);editor:SetCursorPosition(cursor)
+    self.writing=wasWriting
+    book:BreakUndoGroup()
 end
 
 function view:ApplyTextColor()
@@ -1088,8 +1161,16 @@ function view:BuildEditor()
     editor:SetTextInsets(4,4,4,4); app.platform:Hyperlinks(editor); editor:SetHeight(1)
     self.editorScroll:SetScrollChild(editor)
     self.editorScroll:EnableMouse(true)
-    self.editorScroll:HookScript("OnMouseWheel",function()self.pendingNoteViewport=nil end)
-    self.editorScroll.bar.dragInput:HookScript("OnMouseDown",function()self.pendingNoteViewport=nil end)
+    self.editorScroll:SetScript("OnScrollRangeChanged",function(frame)
+        if self.writing or not self:RestoreNoteViewport() then frame:UpdateScrollBar() end
+    end)
+    local function useEditorViewport()
+        self.pendingEditorRefresh=nil
+        self.pendingNoteViewport=nil
+    end
+    self.editorScroll:HookScript("OnMouseWheel",useEditorViewport)
+    self.editorScroll.bar.dragInput:HookScript("OnMouseDown",useEditorViewport)
+    editor:HookScript("OnEditFocusGained",useEditorViewport)
     self.editorScroll:SetScript("OnMouseDown",function(_,button)
         if button ~= "LeftButton" then return end
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
@@ -1100,7 +1181,7 @@ function view:BuildEditor()
         if userInput~=false then app:CommitNoteInput(frame) end
     end)
     editor:SetScript("OnMouseDown",function()
-        self.pendingNoteViewport=nil
+        useEditorViewport()
         book:BreakUndoGroup()
         self.textPalette:Hide(); self.listPalette:Hide(); self.colorSelection=nil;self.listSelection=nil
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
@@ -1111,10 +1192,13 @@ function view:BuildEditor()
     end)
     editor:SetScript("OnTabPressed",function(frame) frame:Insert("    "); app:CommitNoteInput(frame) end)
     editor:SetScript("OnKeyDown",function(frame,key)
+        useEditorViewport()
         if key=="LEFT" or key=="RIGHT" or key=="UP" or key=="DOWN" or key=="HOME" or key=="END" then book:BreakUndoGroup() end
         self.bulletEnter=(key=="ENTER" or key=="NUMPADENTER") and not IsControlKeyDown() and (frame:GetCursorPosition()+1) or nil
+        self.clipboardPaste=nil
         if not IsControlKeyDown() then return end
-        if key=="R" then
+        if key=="C" or key=="X" or key=="V" then self:CaptureClipboard(key)
+        elseif key=="R" then
             self.colorSelection=self:CaptureColorSelection()
             self.textPalette:Hide(); self:ApplyTextColor()
         elseif key=="Z" then book:Restore(-1); self:Refresh()
@@ -1123,6 +1207,7 @@ function view:BuildEditor()
         elseif key=="N" then self:NewPage() end
     end)
     editor:SetScript("OnKeyUp",function(_,key)
+        if key=="V" then self.clipboardPaste=nil end
         if key=="ENTER" or key=="NUMPADENTER" then self.bulletEnter=nil end
     end)
     editor:SetScript("OnCursorChanged",function(_,_,y,_,height)
