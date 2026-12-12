@@ -728,18 +728,18 @@ local formattingTranslations={
 formattingTranslations.esMX=formattingTranslations.esES
 local formattingLocale=formattingTranslations[language]
 for index,key in ipairs(formattingKeys) do strings[key]=formattingLocale and formattingLocale[index] or key end
-local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic lists","Previous/next buttons","On","Off","Icon","Modern","Reset"}
+local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic lists","Previous/next buttons","On","Off","Icon","Modern","Reset","Show in foreground"}
 local settingsTranslations = {
-    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Listen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen"},
-    frFR={"Icône de minicarte","Bouton réduit","Verrouillage","Style","Apparence","Listes automatiques","Boutons précédent/suivant","Activé","Désactivé","Icône","Moderne","Réinitialiser"},
-    esES={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer"},
-    esMX={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer"},
-    ptBR={"Ícone do minimapa","Botão minimizado","Bloqueio da janela","Estilo","Aparência","Listas automáticas","Botões anterior/próxima","Ativado","Desativado","Ícone","Moderno","Redefinir"},
-    itIT={"Icona minimappa","Pulsante ridotto","Blocco finestra","Stile","Aspetto","Elenchi automatici","Pulsanti precedente/successiva","Attivo","Disattivo","Icona","Moderno","Ripristina"},
-    ruRU={"Значок миникарты","Свёрнутая кнопка","Блокировка окна","Стиль","Оформление","Автоматические списки","Кнопки назад/вперёд","Вкл.","Выкл.","Значок","Современный","Сброс"},
-    koKR={"미니맵 아이콘","최소화 버튼","창 잠금","스타일","모양","자동 목록","이전/다음 버튼","켜짐","꺼짐","아이콘","모던","초기화"},
-    zhCN={"小地图图标","最小化按钮","锁定窗口","风格","外观","自动列表","上一条/下一条按钮","开启","关闭","图标","现代","重置"},
-    zhTW={"小地圖圖示","最小化按鈕","鎖定視窗","風格","外觀","自動清單","上一則/下一則按鈕","開啟","關閉","圖示","現代","重設"},
+    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Listen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen","Im Vordergrund anzeigen"},
+    frFR={"Icône de minicarte","Bouton réduit","Verrouillage","Style","Apparence","Listes automatiques","Boutons précédent/suivant","Activé","Désactivé","Icône","Moderne","Réinitialiser","Afficher au premier plan"},
+    esES={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano"},
+    esMX={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano"},
+    ptBR={"Ícone do minimapa","Botão minimizado","Bloqueio da janela","Estilo","Aparência","Listas automáticas","Botões anterior/próxima","Ativado","Desativado","Ícone","Moderno","Redefinir","Mostrar em primeiro plano"},
+    itIT={"Icona minimappa","Pulsante ridotto","Blocco finestra","Stile","Aspetto","Elenchi automatici","Pulsanti precedente/successiva","Attivo","Disattivo","Icona","Moderno","Ripristina","Mostra in primo piano"},
+    ruRU={"Значок миникарты","Свёрнутая кнопка","Блокировка окна","Стиль","Оформление","Автоматические списки","Кнопки назад/вперёд","Вкл.","Выкл.","Значок","Современный","Сброс","Показывать на переднем плане"},
+    koKR={"미니맵 아이콘","최소화 버튼","창 잠금","스타일","모양","자동 목록","이전/다음 버튼","켜짐","꺼짐","아이콘","모던","초기화","앞에 표시"},
+    zhCN={"小地图图标","最小化按钮","锁定窗口","风格","外观","自动列表","上一条/下一条按钮","开启","关闭","图标","现代","重置","在前面显示"},
+    zhTW={"小地圖圖示","最小化按鈕","鎖定視窗","風格","外觀","自動清單","上一則/下一則按鈕","開啟","關閉","圖示","現代","重設","在前面顯示"},
 }
 local resetAppearanceKey="Reset appearance? This selects the Modern style and resets background and accent colors for all styles. Notes and other settings stay unchanged."
 settingsKeys[#settingsKeys+1]=resetAppearanceKey
@@ -866,6 +866,7 @@ local settingsTooltipKeys={
     "Choose how long deleted notes can be restored.",
     "Delete notes permanently without a recovery copy.",
     "Keep deleted notes recoverable for %d days.",
+    "Bring the notepad a little further forward so other windows are less likely to cover it.",
 }
 local settingsTooltipTranslations={
     enUS=settingsTooltipKeys,enGB=settingsTooltipKeys,
@@ -883,6 +884,7 @@ local settingsTooltipTranslations={
         "Wählen, wie lange gelöschte Notizen wiederherstellbar sind.",
         "Notizen endgültig ohne Wiederherstellungskopie löschen.",
         "Gelöschte Notizen %d Tage zur Wiederherstellung behalten.",
+        "Den Notizblock etwas weiter nach vorne holen, damit ihn andere Fenster seltener verdecken.",
     },
     frFR={
         "Afficher ou masquer le bouton de la minicarte.",
@@ -898,6 +900,7 @@ local settingsTooltipTranslations={
         "Choisir la durée de récupération des notes supprimées.",
         "Supprimer définitivement les notes sans copie récupérable.",
         "Garder les notes supprimées récupérables pendant %d jours.",
+        "Avancer un peu le bloc-notes pour que les autres fenêtres le masquent moins souvent.",
     },
     esES={
         "Mostrar u ocultar el botón del minimapa.",
@@ -913,6 +916,7 @@ local settingsTooltipTranslations={
         "Elegir cuánto tiempo se pueden recuperar las notas borradas.",
         "Borrar las notas definitivamente sin copia recuperable.",
         "Conservar las notas borradas para recuperarlas durante %d días.",
+        "Trae el bloc de notas un poco más al frente para que otras ventanas lo tapen con menos frecuencia.",
     },
     esMX={
         "Mostrar u ocultar el botón del minimapa.",
@@ -928,6 +932,7 @@ local settingsTooltipTranslations={
         "Elegir cuánto tiempo se pueden recuperar las notas borradas.",
         "Borrar las notas definitivamente sin copia recuperable.",
         "Conservar las notas borradas para recuperarlas durante %d días.",
+        "Trae el bloc de notas un poco más al frente para que otras ventanas lo tapen con menos frecuencia.",
     },
     ptBR={
         "Mostrar ou ocultar o botão do minimapa.",
@@ -943,6 +948,7 @@ local settingsTooltipTranslations={
         "Escolher por quanto tempo recuperar notas excluídas.",
         "Excluir notas definitivamente sem cópia recuperável.",
         "Manter notas excluídas recuperáveis por %d dias.",
+        "Traz o bloco de notas um pouco mais para a frente para que outras janelas o cubram com menos frequência.",
     },
     itIT={
         "Mostra o nascondi il pulsante della minimappa.",
@@ -958,6 +964,7 @@ local settingsTooltipTranslations={
         "Scegli per quanto tempo recuperare le note eliminate.",
         "Elimina definitivamente le note senza copia recuperabile.",
         "Conserva le note eliminate per recuperarle entro %d giorni.",
+        "Porta il blocco note un po’ più avanti, così le altre finestre lo coprono meno spesso.",
     },
     ruRU={
         "Показать или скрыть кнопку у мини-карты.",
@@ -973,6 +980,7 @@ local settingsTooltipTranslations={
         "Выбрать срок восстановления удалённых заметок.",
         "Удалять заметки навсегда без копии для восстановления.",
         "Хранить удалённые заметки для восстановления %d дн.",
+        "Выдвинуть блокнот немного вперёд, чтобы другие окна реже его закрывали.",
     },
     koKR={
         "미니맵 버튼을 표시하거나 숨깁니다.",
@@ -988,6 +996,7 @@ local settingsTooltipTranslations={
         "삭제한 메모를 복원할 수 있는 기간을 선택합니다.",
         "복원용 사본 없이 메모를 영구 삭제합니다.",
         "삭제한 메모를 %d일 동안 복원할 수 있게 보관합니다.",
+        "메모장을 조금 더 앞으로 가져와 다른 창에 덜 가리게 합니다.",
     },
     zhCN={
         "显示或隐藏小地图按钮。",
@@ -1003,6 +1012,7 @@ local settingsTooltipTranslations={
         "选择删除的笔记可以恢复的期限。",
         "永久删除笔记，不保留恢复副本。",
         "保留删除的笔记，%d 天内可以恢复。",
+        "将记事本再向前移一点，减少被其他窗口遮挡的情况。",
     },
     zhTW={
         "顯示或隱藏小地圖按鈕。",
@@ -1018,6 +1028,7 @@ local settingsTooltipTranslations={
         "選擇已刪除筆記可還原的期限。",
         "永久刪除筆記，不保留還原副本。",
         "保留已刪除筆記，%d 天內可以還原。",
+        "將記事本再往前移一點，減少被其他視窗遮住的情況。",
     },
 }
 local settingsTooltips=settingsTooltipTranslations[language] or settingsTooltipKeys

@@ -290,6 +290,8 @@ function journal:Load(database, account, character, references)
         if database.options[key] == nil then database.options[key] = value end
     end
     local options=database.options
+    options.showInForeground=options.showInForeground==true
+    options.behindBags=nil
     options.automaticBullets=options.automaticBullets==true
     options.listStyle=options.listStyle=="numbered" and "numbered" or "bullet"
     if type(options.noteFont)~="string" then options.noteFont="" end
@@ -513,6 +515,34 @@ local function tokens(text)
     end
     return result
 end
+
+local function wordCharacter(text)
+    if #text==1 then return text:match("^[%w_]$") end
+    local first,second,third=text:byte(1,3)
+    if first<194 or first>239 then return false end
+    local code=third and (first-224)*4096+(second-128)*64+third-128 or (first-192)*64+second-128
+    -- Treat Unicode spaces, common punctuation and formatting as boundaries.
+    return code~=0xA0 and code~=0xAD and code~=0xB7
+        and not (code>=0x2000 and code<=0x206F)
+        and not (code>=0x3000 and code<=0x303F)
+        and code~=0xFF0C and code~=0xFF01 and code~=0xFF1F
+end
+
+-- Find the contiguous word at a zero-based EditBox cursor without splitting markup.
+function formatting:WordRange(text,cursor)
+    local first,last
+    for _,part in ipairs(tokens(text)) do
+        if wordCharacter(part.text) then
+            first=first or part.first
+            last=part.last
+        else
+            if first and cursor>=first and cursor<=last then return first,last end
+            first=nil
+            if part.last>cursor then return end
+        end
+    end
+    if first and cursor>=first and cursor<=last then return first,last end
+end
 -- Retain active colors around a partial selection without splitting native tokens.
 function formatting:Clipboard(text,first,last)
     if first>=last then return end
@@ -549,31 +579,61 @@ function formatting:PasteClipboard(before,after,first,last,clip)
     return prefix..rich..suffix,#prefix+#rich
 end
 
+local function isColorStart(text) return text:match("^|c%x%x%x%x%x%x%x%x$") end
+
+local function trackColor(colors,text)
+    if text=="|r" then
+        colors[#colors]=nil
+    elseif isColorStart(text) then
+        colors[#colors+1]=text
+    else
+        return false
+    end
+    return true
+end
+
 function formatting:Color(text,first,last,color)
     if type(color)~="string" or not color:match("^%x%x%x%x%x%x$") or first>=last then return text end
     local parts=tokens(text)
-    -- Never split UTF-8, escape sequences, hyperlinks or embedded images.
-    for _,part in ipairs(parts) do
-        if first>part.first and first<part.last then first=part.first end
-        if last>part.first and last<part.last then last=part.last end
-    end
-    first=math.max(0,first); last=math.min(#text,last)
-    local active,selected={},{ }
-    for _,part in ipairs(parts) do
+    local start,finish
+    for index,part in ipairs(parts) do
         if part.first>=last then break end
-        local isColor=part.text:match("^|c%x%x%x%x%x%x%x%x$")
-        local reset=part.text=="|r"
-        if isColor then active={part.text} elseif reset then active={} end
-        if part.first>=first and not isColor and not reset then
-            selected[#selected+1]=part.text
-            -- A link may reset its own color; resume the chosen text color.
-            if part.text:find("|r",1,true) then selected[#selected+1]="|cff"..color end
+        if part.last>first then
+            start=start or index
+            finish=index
         end
     end
-    if #selected==0 then return text end
-    local prefix=text:sub(1,first).."|cff"..color
-    local result=prefix..table.concat(selected).."|r"..table.concat(active)..text:sub(last+1)
-    return result,#prefix,#prefix+#table.concat(selected)
+    if not start then return text end
+    -- Replace wrappers around the whole selection instead of accumulating them.
+    while parts[start-1] and isColorStart(parts[start-1].text)
+        and parts[finish+1] and parts[finish+1].text=="|r" do
+        start,finish=start-1,finish+1
+    end
+
+    local before={}
+    for index=1,start-1 do trackColor(before,parts[index].text) end
+    local after,selected={unpack(before)},{}
+    local chosen="|cff"..color:lower()
+    local unchanged=true
+    for index=start,finish do
+        local value=parts[index].text
+        if not trackColor(after,value) then
+            selected[#selected+1]=value
+            local current=after[#after]
+            unchanged=unchanged and current~=nil and current:lower()==chosen
+        end
+    end
+    if unchanged then return text end
+
+    -- Closing our color restores the stack from the prefix. Adjust only the
+    -- difference so the unselected suffix sees its original colors.
+    local common=0
+    while before[common+1] and before[common+1]==after[common+1] do common=common+1 end
+    local restore=string.rep("|r",#before-common)..table.concat(after,"",common+1)
+    local prefix=text:sub(1,parts[start].first)..chosen
+    local body=table.concat(selected)
+    local result=prefix..body.."|r"..restore..text:sub(parts[finish].last+1)
+    return result,#prefix,#prefix+#body
 end
 function formatting:LineRange(text,first,last)
     first=math.max(0,math.min(#text,first or 0))

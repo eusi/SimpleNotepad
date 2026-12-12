@@ -102,6 +102,48 @@ function view:PopulateEditor(body,rebuild)
     self.writing=wasWriting
 end
 
+local function restoreEditCursor(before, after, cursor)
+    if before:sub(1, cursor) == after:sub(1, cursor) then return cursor end
+
+    local tail = before:sub(cursor + 1)
+    local shifted = #after - #tail
+    if shifted >= 0 and after:sub(shifted + 1) == tail then return shifted end
+
+    local position = 0
+    local limit = math.min(cursor, #after)
+    while position < limit and before:byte(position + 1) == after:byte(position + 1) do
+        position = position + 1
+    end
+    -- Native cursor offsets are bytes. Stay outside UTF-8 continuation bytes.
+    while position > 0 do
+        local nextByte = after:byte(position + 1)
+        if not nextByte or nextByte < 128 or nextByte >= 192 then break end
+        position = position - 1
+    end
+    return position
+end
+
+function view:RestoreEdit(direction)
+    local page = book:Current()
+    if self.mode ~= "note" or self.editorPage ~= page then return end
+
+    local editor, scroll = self.editor, self.editorScroll
+    local before, cursor = page.body, editor:GetCursorPosition()
+    local offset = scroll:GetVerticalScroll()
+    if not book:Restore(direction) or page.body == before then return end
+
+    self.pendingEditorRefresh = nil
+    self.pendingNoteViewport = nil
+    self:Refresh()
+    local wasWriting = self.writing
+    self.writing = true
+    editor:SetCursorPosition(restoreEditCursor(before, page.body, cursor))
+    self.writing = wasWriting
+    scroll:UpdateScrollChildRect()
+    scroll:SetVerticalScroll(math.min(offset, scroll:VerticalRange()))
+    scroll:UpdateScrollBar()
+end
+
 function app:CommitNoteInput(editor,discrete)
     if editor==view.editor and not view.writing and view.mode=="note" and view.editorPage==book:Current() then
         view.pendingNoteViewport=nil
@@ -644,6 +686,17 @@ function view:ApplyLock()
     if self.lockButton then self.lockButton.label:SetText(self.options.locked and L["On"] or L["Off"]) end
 end
 
+local function windowStrata(options)
+    return options.showInForeground and "HIGH" or "LOW"
+end
+
+function view:ApplyWindowLayer()
+    local strata=windowStrata(self.options)
+    for _,frame in ipairs({self.root,self.picker,self.renamePanel,self.retentionMenu,self.badge,self.fontMenu}) do
+        frame:SetFrameStrata(strata)
+    end
+end
+
 function view:ApplyBadgeStyle()
     self.badge.icon:SetTexture(app.iconTexture)
     show(self.badge.icon,self.options.minimizedIcon)
@@ -1068,8 +1121,8 @@ function view:BuildHeader()
         self.shareCount=skin:Label(self.shareButton,"")
         self.shareCount:SetPoint("BOTTOMRIGHT",4,-4)
     end
-    self.undo = left("undo",L["Undo (Ctrl+Z)"],148,function() if self.mode == "note" then book:Restore(-1); self:Refresh() end end)
-    self.redo = left("redo",L["Redo (Ctrl+Y)"],170,function() if self.mode == "note" then book:Restore(1); self:Refresh() end end)
+    self.undo = left("undo",L["Undo (Ctrl+Z)"],148,function() self:RestoreEdit(-1) end)
+    self.redo = left("redo",L["Redo (Ctrl+Y)"],170,function() self:RestoreEdit(1) end)
     self:BuildTextColors(tools)
     self:BuildLists(tools)
     self.bulletToolbarButton:SetPoint("LEFT",230,0)
@@ -1168,23 +1221,71 @@ function view:BuildEditor()
         self.pendingEditorRefresh=nil
         self.pendingNoteViewport=nil
     end
+    local press,previousClick
+    local function clearWordClicks()
+        press,previousClick=nil,nil
+    end
+    local function canSelectWord(frame,button)
+        return button=="LeftButton" and self.mode=="note" and self.root:IsShown()
+            and not book:Current().readOnly and not self.writing
+            and not (IsModifierKeyDown and IsModifierKeyDown())
+            and not (frame.IsInIMECompositionMode and frame:IsInIMECompositionMode())
+    end
     self.editorScroll:HookScript("OnMouseWheel",useEditorViewport)
+    self.editorScroll:HookScript("OnMouseWheel",clearWordClicks)
     self.editorScroll.bar.dragInput:HookScript("OnMouseDown",useEditorViewport)
+    self.editorScroll.bar.dragInput:HookScript("OnMouseDown",clearWordClicks)
     editor:HookScript("OnEditFocusGained",useEditorViewport)
+    editor:HookScript("OnEditFocusLost",clearWordClicks)
+    editor:HookScript("OnHide",clearWordClicks)
+    editor:HookScript("OnHyperlinkClick",clearWordClicks)
     self.editorScroll:SetScript("OnMouseDown",function(_,button)
+        clearWordClicks()
         if button ~= "LeftButton" then return end
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
         editor:SetFocus(); editor:SetCursorPosition(#editor:GetText())
     end)
     self.editorScroll:HookScript("OnSizeChanged",function(_,width) editor:SetWidth(math.max(1,width)) end)
     editor:SetScript("OnTextChanged",function(frame,userInput)
+        clearWordClicks()
         if userInput~=false then app:CommitNoteInput(frame) end
     end)
-    editor:SetScript("OnMouseDown",function()
+    editor:SetScript("OnMouseDown",function(frame,button)
         useEditorViewport()
         book:BreakUndoGroup()
         self.textPalette:Hide(); self.listPalette:Hide(); self.colorSelection=nil;self.listSelection=nil
         self:CloseSearch(); self.picker:Hide(); self:CommitRename()
+        if canSelectWord(frame,button) then
+            local x,y=GetCursorPosition()
+            press={x=x,y=y,time=GetTime(),page=book:Current(),body=frame:GetText()}
+        else
+            clearWordClicks()
+        end
+    end)
+    editor:SetScript("OnMouseUp",function(frame,button,inside)
+        local click=press
+        press=nil
+        if not click or inside==false or not canSelectWord(frame,button) or not frame:HasFocus()
+            or click.page~=book:Current() or click.body~=frame:GetText() then
+            clearWordClicks()
+            return
+        end
+        local x,y=GetCursorPosition()
+        if math.abs(x-click.x)>5 or math.abs(y-click.y)>5 or GetTime()-click.time>0.35 then
+            clearWordClicks()
+            return
+        end
+        click.cursor=frame:GetCursorPosition()
+        local lastClick=previousClick
+        previousClick=click
+        if lastClick and click.page==lastClick.page and click.body==lastClick.body
+            and click.time-lastClick.time<=0.35 and math.abs(click.x-lastClick.x)<=5 and math.abs(click.y-lastClick.y)<=5 then
+            local first,last=app.formatting:WordRange(click.body,click.cursor)
+            if first and lastClick.cursor>=first and lastClick.cursor<=last then
+                previousClick=nil
+                frame:HighlightText(first,last)
+            end
+        end
     end)
     editor:SetScript("OnEscapePressed",function(frame)
         if self.listPalette:IsShown() then self.listPalette:Hide()
@@ -1192,6 +1293,7 @@ function view:BuildEditor()
     end)
     editor:SetScript("OnTabPressed",function(frame) frame:Insert("    "); app:CommitNoteInput(frame) end)
     editor:SetScript("OnKeyDown",function(frame,key)
+        clearWordClicks()
         useEditorViewport()
         if key=="LEFT" or key=="RIGHT" or key=="UP" or key=="DOWN" or key=="HOME" or key=="END" then book:BreakUndoGroup() end
         self.bulletEnter=(key=="ENTER" or key=="NUMPADENTER") and not IsControlKeyDown() and (frame:GetCursorPosition()+1) or nil
@@ -1201,8 +1303,8 @@ function view:BuildEditor()
         elseif key=="R" then
             self.colorSelection=self:CaptureColorSelection()
             self.textPalette:Hide(); self:ApplyTextColor()
-        elseif key=="Z" then book:Restore(-1); self:Refresh()
-        elseif key=="Y" then book:Restore(1); self:Refresh()
+        elseif key=="Z" then self:RestoreEdit(-1)
+        elseif key=="Y" then self:RestoreEdit(1)
         elseif key=="F" then self:Search()
         elseif key=="N" then self:NewPage() end
     end)
@@ -1223,7 +1325,7 @@ end
 function view:BuildPopovers()
     self.picker=CreateFrame("Frame",nil,UIParent)
     self.picker:SetPoint("TOPLEFT",self.listButton,"BOTTOMLEFT",0,-4); self.picker:SetSize(394,240)
-    self.picker:SetFrameStrata("DIALOG"); self.picker:SetClampedToScreen(true)
+    self.picker:SetFrameStrata(windowStrata(self.options)); self.picker:SetClampedToScreen(true)
     self.picker:SetFrameLevel(self.header:GetFrameLevel()+60); self.picker:EnableMouse(true)
     self.listShade=CreateFrame("Button",nil,self.root)
     self.listShade:SetAllPoints(self.root)
@@ -1256,7 +1358,7 @@ function view:BuildPopovers()
     self.search:SetScript("OnEscapePressed",function() self:CloseSearch() end)
     self.searchPanel:Hide()
     self.renamePanel=CreateFrame("Frame",nil,UIParent)
-    self.renamePanel:SetFrameStrata("DIALOG");self.renamePanel:SetClampedToScreen(true)
+    self.renamePanel:SetFrameStrata(windowStrata(self.options));self.renamePanel:SetClampedToScreen(true)
     self.renamePanel:SetPoint("CENTER",self.content,"CENTER"); self.renamePanel:SetSize(280,125)
     self.renamePanel:SetFrameLevel(self.picker:GetFrameLevel()+10); self.renamePanel:EnableMouse(true)
     skin:Fill(self.renamePanel,skin.colors.toolbar)
@@ -1424,6 +1526,7 @@ function view:BuildSettings()
         [L["Minimap icon"]]=L["Show or hide the minimap button."],
         [L["Minimized button"]]=L["Choose how the button looks when you minimize the window."],
         [L["Window lock"]]=L["Prevent moving and resizing the window."],
+        [L["Show in foreground"]]=L["Bring the notepad a little further forward so other windows are less likely to cover it."],
         [L["Style"]]=L["Switch between Modern, Classic and Forever theme."],
         [L["Background color"]]=L["Change this style's background color."],
         [L["Accent color"]]=L["Change this style's highlight color."],
@@ -1497,7 +1600,7 @@ function view:BuildSettings()
     end,periods)
     local menu=CreateFrame("Frame",nil,UIParent)
     self.retentionMenu=menu;self.retentionChoices={}
-    menu:SetFrameStrata("DIALOG");menu:SetFrameLevel(self.header:GetFrameLevel()+50)
+    menu:SetFrameStrata(windowStrata(self.options));menu:SetFrameLevel(self.header:GetFrameLevel()+50)
     menu:SetPoint("TOPRIGHT",self.retentionButton,"BOTTOMRIGHT",0,-4)
     menu:SetSize(100,92);menu:SetClampedToScreen(true);menu:EnableMouse(true)
     skin:Fill(menu,skin.colors.rail);skin:Outline(menu);menu:Hide()
@@ -1524,12 +1627,18 @@ function view:BuildSettings()
     self.fontSizeButton=setting(L["Font size"],function() return string.format("%.0f",self.options.noteFontSize>0 and self.options.noteFontSize or app.fonts.defaultSize) end,function()
         self:ShowFontMenu(true)
     end,{"32"})
+    self.windowLayerButton=setting(L["Show in foreground"],function()
+        return self.options.showInForeground and L["On"] or L["Off"]
+    end,function()
+        self.options.showInForeground=not self.options.showInForeground
+        self:ApplyWindowLayer()
+    end,toggles)
     local rows={}
     for _,row in ipairs(self.settingsRows)do rows[row.button]=row end
     local groups={
         {self.styleButton,self.backgroundButton,self.accentButton},
         {self.fontButton,self.fontSizeButton,self.bulletButton},
-        {self.lockButton,self.minimapButton,self.badgeStyleButton,self.navigationButton,self.metricsButton},
+        {self.lockButton,self.minimapButton,self.badgeStyleButton,self.navigationButton,self.metricsButton,self.windowLayerButton},
         {self.retentionButton,self.restoreDeletedButton},
         {self.resetAppearanceButton},
     }
@@ -1553,7 +1662,7 @@ function view:ShowFontMenu(size)
     local menu=self.fontMenu
     if not menu then
         menu=CreateFrame("Frame",nil,UIParent);self.fontMenu=menu
-        menu:SetFrameStrata("DIALOG");menu:SetFrameLevel(self.header:GetFrameLevel()+50)
+        menu:SetFrameStrata(windowStrata(self.options));menu:SetFrameLevel(self.header:GetFrameLevel()+50)
         menu:SetClampedToScreen(true);menu:EnableMouse(true)
         skin:Fill(menu,skin.colors.rail);skin:Outline(menu)
         menu.scroll=skin:ScrollFrame(menu)
@@ -1652,7 +1761,7 @@ function app:BuildWindow()
     view.root:SetSize(math.max(MIN_WIDTH,view.options.width or 560),math.max(MIN_HEIGHT,view.options.height or 360))
     view.root:SetScale(view.options.scale)
     view.root:SetPoint("CENTER",UIParent,"CENTER",(view.options.x or 0)/view.options.scale,(view.options.y or 0)/view.options.scale)
-    view.root:SetFrameStrata("DIALOG"); view.root:SetClampedToScreen(true)
+    view.root:SetFrameStrata(windowStrata(view.options)); view.root:SetClampedToScreen(true)
     view.root:SetMovable(true); view.root:SetResizable(true); view.root:EnableMouse(true)
     app.platform:Clip(view.root)
     app.platform:ResizeBounds(view.root,MIN_WIDTH,MIN_HEIGHT)
@@ -1669,7 +1778,7 @@ function app:BuildWindow()
     view.badge.label=skin:Label(view.badge,"SNP"); view.badge.label:SetPoint("CENTER")
     view.badge.icon=view.badge:CreateTexture(nil,"ARTWORK")
     view.badge.icon:SetSize(20,20); view.badge.icon:SetPoint("CENTER")
-    view.badge:SetPoint("CENTER"); view.badge:SetFrameStrata("DIALOG"); view.badge:Hide()
+    view.badge:SetPoint("CENTER"); view.badge:SetFrameStrata(windowStrata(view.options)); view.badge:Hide()
     view.badge:SetMovable(true); view.badge:SetClampedToScreen(true); view.badge:RegisterForDrag("LeftButton")
     view.badge:SetScript("OnMouseDown",function() view.badge.dragged=nil end)
     view.badge:SetScript("OnDragStart",function(button)

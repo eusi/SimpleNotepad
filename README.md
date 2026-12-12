@@ -39,6 +39,7 @@ An in-game notepad for notes, reminders, and useful links.
 - **Opacity:** 10-100%, default **90%**.
 - **Scale:** 65-150%, default **100%**.
 - **Window lock:** Lock window position, size, and minimized button.
+- **Show in foreground:** Bring the notepad a little further forward so other windows are less likely to cover it.
 - **Auto-hide:** Hide toolbar and tabs, hover at the top to reveal them.
 - **Previous/next buttons:** Show note navigation in the toolbar, off by default.
 - **Automatic lists:** Continue bullet or numbered lists with Enter.
@@ -55,6 +56,7 @@ An in-game notepad for notes, reminders, and useful links.
 - **Ctrl+C / Ctrl+X / Ctrl+V:** Copy / cut / paste, keeping text colors within SimpleNotepad.
 - **Ctrl+Z / Ctrl+Y:** Undo / redo.
 - **Ctrl+R:** Apply the currently selected text color to selected text.
+- **Double-click:** Select a word in the note editor.
 - **Tab:** Insert four spaces.
 - **Enter:** Next search match / save note name / continue a list.
 - **Escape:** Close search / cancel dialog / release text focus.

@@ -2,6 +2,13 @@
 
 Newest changes first.
 
+## [1.0.2](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.2) — 2026-12-12
+
+- **NEW:** Foreground toggle for the notepad window (in settings).
+- **NEW:** Double-click to select a word in notes.
+- **FIX:** The cursor stays near the edit after undo and redo.
+- **FIX:** Recoloring stays within the selected text.
+
 ## [1.0.1](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.1) — 2026-12-09
 
 - **FIX:** Colors preserved when copying and pasting within SimpleNotepad.
