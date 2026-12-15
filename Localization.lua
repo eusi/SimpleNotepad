@@ -728,18 +728,18 @@ local formattingTranslations={
 formattingTranslations.esMX=formattingTranslations.esES
 local formattingLocale=formattingTranslations[language]
 for index,key in ipairs(formattingKeys) do strings[key]=formattingLocale and formattingLocale[index] or key end
-local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic lists","Previous/next buttons","On","Off","Icon","Modern","Reset","Show in foreground"}
+local settingsKeys = {"Minimap icon","Minimized button","Window lock","Style","Appearance","Automatic lists","Previous/next buttons","On","Off","Icon","Modern","Reset","Show in foreground","Open on startup","Editor","Window","Recovery"}
 local settingsTranslations = {
-    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Listen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen","Im Vordergrund anzeigen"},
-    frFR={"Icône de minicarte","Bouton réduit","Verrouillage","Style","Apparence","Listes automatiques","Boutons précédent/suivant","Activé","Désactivé","Icône","Moderne","Réinitialiser","Afficher au premier plan"},
-    esES={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano"},
-    esMX={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano"},
-    ptBR={"Ícone do minimapa","Botão minimizado","Bloqueio da janela","Estilo","Aparência","Listas automáticas","Botões anterior/próxima","Ativado","Desativado","Ícone","Moderno","Redefinir","Mostrar em primeiro plano"},
-    itIT={"Icona minimappa","Pulsante ridotto","Blocco finestra","Stile","Aspetto","Elenchi automatici","Pulsanti precedente/successiva","Attivo","Disattivo","Icona","Moderno","Ripristina","Mostra in primo piano"},
-    ruRU={"Значок миникарты","Свёрнутая кнопка","Блокировка окна","Стиль","Оформление","Автоматические списки","Кнопки назад/вперёд","Вкл.","Выкл.","Значок","Современный","Сброс","Показывать на переднем плане"},
-    koKR={"미니맵 아이콘","최소화 버튼","창 잠금","스타일","모양","자동 목록","이전/다음 버튼","켜짐","꺼짐","아이콘","모던","초기화","앞에 표시"},
-    zhCN={"小地图图标","最小化按钮","锁定窗口","风格","外观","自动列表","上一条/下一条按钮","开启","关闭","图标","现代","重置","在前面显示"},
-    zhTW={"小地圖圖示","最小化按鈕","鎖定視窗","風格","外觀","自動清單","上一則/下一則按鈕","開啟","關閉","圖示","現代","重設","在前面顯示"},
+    deDE={"Minikarten-Symbol","Minimierter Button","Fenstersperre","Stil","Darstellung","Automatische Listen","Vor-/Zurück-Buttons","An","Aus","Icon","Modern","Zurücksetzen","Im Vordergrund anzeigen","Beim Spielstart öffnen","Editor","Fenster","Wiederherstellung"},
+    frFR={"Icône de minicarte","Bouton réduit","Verrouillage","Style","Apparence","Listes automatiques","Boutons précédent/suivant","Activé","Désactivé","Icône","Moderne","Réinitialiser","Afficher au premier plan","Ouvrir au démarrage","Éditeur","Fenêtre","Récupération"},
+    esES={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano","Abrir al iniciar el juego","Editor","Ventana","Recuperación"},
+    esMX={"Icono del minimapa","Botón minimizado","Bloqueo de ventana","Estilo","Apariencia","Listas automáticas","Botones anterior/siguiente","Activado","Desactivado","Icono","Moderno","Restablecer","Mostrar en primer plano","Abrir al iniciar el juego","Editor","Ventana","Recuperación"},
+    ptBR={"Ícone do minimapa","Botão minimizado","Bloqueio da janela","Estilo","Aparência","Listas automáticas","Botões anterior/próxima","Ativado","Desativado","Ícone","Moderno","Redefinir","Mostrar em primeiro plano","Abrir ao iniciar o jogo","Editor","Janela","Recuperação"},
+    itIT={"Icona minimappa","Pulsante ridotto","Blocco finestra","Stile","Aspetto","Elenchi automatici","Pulsanti precedente/successiva","Attivo","Disattivo","Icona","Moderno","Ripristina","Mostra in primo piano","Apri all’avvio","Editor","Finestra","Recupero"},
+    ruRU={"Значок миникарты","Свёрнутая кнопка","Блокировка окна","Стиль","Оформление","Автоматические списки","Кнопки назад/вперёд","Вкл.","Выкл.","Значок","Современный","Сброс","Показывать на переднем плане","Открывать при запуске игры","Редактор","Окно","Восстановление"},
+    koKR={"미니맵 아이콘","최소화 버튼","창 잠금","스타일","모양","자동 목록","이전/다음 버튼","켜짐","꺼짐","아이콘","모던","초기화","앞에 표시","게임 시작 시 열기","편집기","창","복구"},
+    zhCN={"小地图图标","最小化按钮","锁定窗口","风格","外观","自动列表","上一条/下一条按钮","开启","关闭","图标","现代","重置","在前面显示","游戏启动时打开","编辑器","窗口","恢复"},
+    zhTW={"小地圖圖示","最小化按鈕","鎖定視窗","風格","外觀","自動清單","上一則/下一則按鈕","開啟","關閉","圖示","現代","重設","在前面顯示","遊戲啟動時開啟","編輯器","視窗","還原"},
 }
 local resetAppearanceKey="Reset appearance? This selects the Modern style and resets background and accent colors for all styles. Notes and other settings stay unchanged."
 settingsKeys[#settingsKeys+1]=resetAppearanceKey
@@ -867,6 +867,7 @@ local settingsTooltipKeys={
     "Delete notes permanently without a recovery copy.",
     "Keep deleted notes recoverable for %d days.",
     "Bring the notepad a little further forward so other windows are less likely to cover it.",
+    "Automatically open SimpleNotepad when you start or reload the game.",
 }
 local settingsTooltipTranslations={
     enUS=settingsTooltipKeys,enGB=settingsTooltipKeys,
@@ -885,6 +886,7 @@ local settingsTooltipTranslations={
         "Notizen endgültig ohne Wiederherstellungskopie löschen.",
         "Gelöschte Notizen %d Tage zur Wiederherstellung behalten.",
         "Den Notizblock etwas weiter nach vorne holen, damit ihn andere Fenster seltener verdecken.",
+        "SimpleNotepad beim Spielstart oder Neuladen automatisch öffnen.",
     },
     frFR={
         "Afficher ou masquer le bouton de la minicarte.",
@@ -901,6 +903,7 @@ local settingsTooltipTranslations={
         "Supprimer définitivement les notes sans copie récupérable.",
         "Garder les notes supprimées récupérables pendant %d jours.",
         "Avancer un peu le bloc-notes pour que les autres fenêtres le masquent moins souvent.",
+        "Ouvrir automatiquement SimpleNotepad au démarrage ou au rechargement du jeu.",
     },
     esES={
         "Mostrar u ocultar el botón del minimapa.",
@@ -917,6 +920,7 @@ local settingsTooltipTranslations={
         "Borrar las notas definitivamente sin copia recuperable.",
         "Conservar las notas borradas para recuperarlas durante %d días.",
         "Trae el bloc de notas un poco más al frente para que otras ventanas lo tapen con menos frecuencia.",
+        "Abre SimpleNotepad automáticamente al iniciar o recargar el juego.",
     },
     esMX={
         "Mostrar u ocultar el botón del minimapa.",
@@ -933,6 +937,7 @@ local settingsTooltipTranslations={
         "Borrar las notas definitivamente sin copia recuperable.",
         "Conservar las notas borradas para recuperarlas durante %d días.",
         "Trae el bloc de notas un poco más al frente para que otras ventanas lo tapen con menos frecuencia.",
+        "Abre SimpleNotepad automáticamente al iniciar o recargar el juego.",
     },
     ptBR={
         "Mostrar ou ocultar o botão do minimapa.",
@@ -949,6 +954,7 @@ local settingsTooltipTranslations={
         "Excluir notas definitivamente sem cópia recuperável.",
         "Manter notas excluídas recuperáveis por %d dias.",
         "Traz o bloco de notas um pouco mais para a frente para que outras janelas o cubram com menos frequência.",
+        "Abre o SimpleNotepad automaticamente ao iniciar ou recarregar o jogo.",
     },
     itIT={
         "Mostra o nascondi il pulsante della minimappa.",
@@ -965,6 +971,7 @@ local settingsTooltipTranslations={
         "Elimina definitivamente le note senza copia recuperabile.",
         "Conserva le note eliminate per recuperarle entro %d giorni.",
         "Porta il blocco note un po’ più avanti, così le altre finestre lo coprono meno spesso.",
+        "Apre automaticamente SimpleNotepad all’avvio o al ricaricamento del gioco.",
     },
     ruRU={
         "Показать или скрыть кнопку у мини-карты.",
@@ -981,6 +988,7 @@ local settingsTooltipTranslations={
         "Удалять заметки навсегда без копии для восстановления.",
         "Хранить удалённые заметки для восстановления %d дн.",
         "Выдвинуть блокнот немного вперёд, чтобы другие окна реже его закрывали.",
+        "Автоматически открывать SimpleNotepad при запуске или перезагрузке игры.",
     },
     koKR={
         "미니맵 버튼을 표시하거나 숨깁니다.",
@@ -997,6 +1005,7 @@ local settingsTooltipTranslations={
         "복원용 사본 없이 메모를 영구 삭제합니다.",
         "삭제한 메모를 %d일 동안 복원할 수 있게 보관합니다.",
         "메모장을 조금 더 앞으로 가져와 다른 창에 덜 가리게 합니다.",
+        "게임을 시작하거나 다시 불러올 때 SimpleNotepad를 자동으로 엽니다.",
     },
     zhCN={
         "显示或隐藏小地图按钮。",
@@ -1013,6 +1022,7 @@ local settingsTooltipTranslations={
         "永久删除笔记，不保留恢复副本。",
         "保留删除的笔记，%d 天内可以恢复。",
         "将记事本再向前移一点，减少被其他窗口遮挡的情况。",
+        "启动或重新加载游戏时自动打开 SimpleNotepad。",
     },
     zhTW={
         "顯示或隱藏小地圖按鈕。",
@@ -1029,6 +1039,7 @@ local settingsTooltipTranslations={
         "永久刪除筆記，不保留還原副本。",
         "保留已刪除筆記，%d 天內可以還原。",
         "將記事本再往前移一點，減少被其他視窗遮住的情況。",
+        "啟動或重新載入遊戲時自動開啟 SimpleNotepad。",
     },
 }
 local settingsTooltips=settingsTooltipTranslations[language] or settingsTooltipKeys

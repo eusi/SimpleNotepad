@@ -6,6 +6,24 @@ app.view = view
 local noteScrollPositions = setmetatable({}, {__mode = "k"})
 local HEADER_HEIGHT, TAB_HEIGHT, MIN_WIDTH, MIN_HEIGHT = 28, 22, 160, 80
 
+local function uppercaseHeading(text)
+    local replacements = {
+        ["à"]="À",["á"]="Á",["â"]="Â",["ã"]="Ã",["ä"]="Ä",["å"]="Å",["æ"]="Æ",["ç"]="Ç",
+        ["è"]="È",["é"]="É",["ê"]="Ê",["ë"]="Ë",["ì"]="Ì",["í"]="Í",["î"]="Î",["ï"]="Ï",
+        ["ñ"]="Ñ",["ò"]="Ò",["ó"]="Ó",["ô"]="Ô",["õ"]="Õ",["ö"]="Ö",["œ"]="Œ",
+        ["ù"]="Ù",["ú"]="Ú",["û"]="Û",["ü"]="Ü",["ý"]="Ý",["ÿ"]="Ÿ",
+        ["а"]="А",["б"]="Б",["в"]="В",["г"]="Г",["д"]="Д",["е"]="Е",["ё"]="Ё",["ж"]="Ж",
+        ["з"]="З",["и"]="И",["й"]="Й",["к"]="К",["л"]="Л",["м"]="М",["н"]="Н",["о"]="О",
+        ["п"]="П",["р"]="Р",["с"]="С",["т"]="Т",["у"]="У",["ф"]="Ф",["х"]="Х",["ц"]="Ц",
+        ["ч"]="Ч",["ш"]="Ш",["щ"]="Щ",["ъ"]="Ъ",["ы"]="Ы",["ь"]="Ь",["э"]="Э",["ю"]="Ю",["я"]="Я",
+    }
+    text = text:gsub("[%z\1-\127]", string.upper)
+    for lower, upper in pairs(replacements) do
+        text = text:gsub(lower, upper)
+    end
+    return text
+end
+
 local function strip(text) return text:match("^%s*(.-)%s*$") end
 local function show(frame, visible) frame:SetShown(visible) end
 
@@ -144,7 +162,7 @@ function view:RestoreEdit(direction)
     scroll:UpdateScrollBar()
 end
 
-function app:CommitNoteInput(editor,discrete)
+function app:CommitNoteInput(editor,discrete,forwardDelete)
     if editor==view.editor and not view.writing and view.mode=="note" and view.editorPage==book:Current() then
         view.pendingNoteViewport=nil
         local before=book:Current().body
@@ -159,6 +177,16 @@ function app:CommitNoteInput(editor,discrete)
             end
         end
         local after,cursor=editor:GetText(),editor:GetCursorPosition()
+        if not discrete then
+            local restored,added=app.formatting:RestoreDeletedColorEnd(before,after,cursor)
+            if restored then
+                after=restored
+                -- Advance past the reset on Delete so the next Delete can
+                -- reach the following character.
+                if forwardDelete then cursor=cursor+added end
+                view.writing=true; editor:SetText(after); editor:SetCursorPosition(cursor); view.writing=false
+            end
+        end
         local delta,group=#after-#before
         if not discrete and delta>0 and delta<=4 then
             local inserted=after:sub(cursor-delta+1,cursor)
@@ -1221,7 +1249,7 @@ function view:BuildEditor()
         self.pendingEditorRefresh=nil
         self.pendingNoteViewport=nil
     end
-    local press,previousClick
+    local press,previousClick,forwardDelete
     local function clearWordClicks()
         press,previousClick=nil,nil
     end
@@ -1237,6 +1265,7 @@ function view:BuildEditor()
     self.editorScroll.bar.dragInput:HookScript("OnMouseDown",clearWordClicks)
     editor:HookScript("OnEditFocusGained",useEditorViewport)
     editor:HookScript("OnEditFocusLost",clearWordClicks)
+    editor:HookScript("OnEditFocusLost",function() forwardDelete=nil end)
     editor:HookScript("OnHide",clearWordClicks)
     editor:HookScript("OnHyperlinkClick",clearWordClicks)
     self.editorScroll:SetScript("OnMouseDown",function(_,button)
@@ -1248,7 +1277,7 @@ function view:BuildEditor()
     self.editorScroll:HookScript("OnSizeChanged",function(_,width) editor:SetWidth(math.max(1,width)) end)
     editor:SetScript("OnTextChanged",function(frame,userInput)
         clearWordClicks()
-        if userInput~=false then app:CommitNoteInput(frame) end
+        if userInput~=false then app:CommitNoteInput(frame,false,forwardDelete) end
     end)
     editor:SetScript("OnMouseDown",function(frame,button)
         useEditorViewport()
@@ -1295,6 +1324,7 @@ function view:BuildEditor()
     editor:SetScript("OnKeyDown",function(frame,key)
         clearWordClicks()
         useEditorViewport()
+        forwardDelete=key=="DELETE"
         if key=="LEFT" or key=="RIGHT" or key=="UP" or key=="DOWN" or key=="HOME" or key=="END" then book:BreakUndoGroup() end
         self.bulletEnter=(key=="ENTER" or key=="NUMPADENTER") and not IsControlKeyDown() and (frame:GetCursorPosition()+1) or nil
         self.clipboardPaste=nil
@@ -1309,6 +1339,7 @@ function view:BuildEditor()
         elseif key=="N" then self:NewPage() end
     end)
     editor:SetScript("OnKeyUp",function(_,key)
+        if key=="DELETE" then forwardDelete=nil end
         if key=="V" then self.clipboardPaste=nil end
         if key=="ENTER" or key=="NUMPADENTER" then self.bulletEnter=nil end
     end)
@@ -1418,7 +1449,13 @@ function view:LayoutSettings()
     self.settingsScroll:SetPoint("BOTTOMRIGHT",-margin-16,vertical)
     local width=math.max(1,math.min(260,self.settingsScroll:GetWidth()))
     self.settingsCard:SetWidth(width)
-    local y=35
+    local y=0
+    if self.settingsTopHeader then
+        self.settingsTopHeader:SetWidth(width);self.settingsTopHeader:SetHeight(0)
+        local headerHeight=math.ceil(self.settingsTopHeader:GetStringHeight())
+        self.settingsTopHeader:SetHeight(headerHeight);self.settingsTopHeader:ClearAllPoints();self.settingsTopHeader:SetPoint("TOPLEFT",0,-y)
+        y=y+headerHeight+(self.settingsTopHeader and 16 or 8)
+    end
     for _,entry in ipairs(self.settingsSliders) do
         -- Measure outside the constrained label so repeated layouts cannot shrink clipped values.
         self.settingsMeasure:SetFont(entry.amount:GetFont())
@@ -1446,10 +1483,16 @@ function view:LayoutSettings()
     buttonWidth=math.min(width,math.ceil(buttonWidth*1.1))
     for _,row in ipairs(self.settingsRows) do
         if row.separator then
-            row.separator:ClearAllPoints();row.separator:SetPoint("TOPLEFT",0,-y-5)
-            row.separator:SetPoint("TOPRIGHT",0,-y-5);row.separator:SetHeight(1)
+            row.separator:ClearAllPoints();row.separator:SetPoint("TOPLEFT",0,-y-4)
+            row.separator:SetPoint("TOPRIGHT",0,-y-4);row.separator:SetHeight(1)
             app.platform:Color(row.separator,skin.colors.border)
-            y=y+18
+            y=y+16
+        end
+        if row.header then
+            row.header:SetWidth(width);row.header:SetHeight(0)
+            local headerHeight=math.ceil(row.header:GetStringHeight())
+            row.header:SetHeight(headerHeight);row.header:ClearAllPoints();row.header:SetPoint("TOPLEFT",0,-y)
+            y=y+headerHeight+8
         end
         row.button.label:SetWidth(math.max(1,buttonWidth-16));row.button.label:SetHeight(0)
         local buttonTextHeight=math.ceil(row.button.label:GetStringHeight())
@@ -1492,7 +1535,8 @@ function view:BuildSettings()
     self.settingsMeasure=skin:Label(card,"");self.settingsMeasure:Hide()
     card.settingsCard=true
     settingsScroll:SetScrollChild(card)
-    local title=skin:Label(card,L["Settings"]); title:SetPoint("TOPLEFT",0,0)
+    self.settingsTopHeader=skin:Label(card,uppercaseHeading(L["Appearance"]),"accent")
+    self.settingsTopHeader:SetJustifyH("LEFT");self.settingsTopHeader:SetWordWrap(true);self.settingsTopHeader:SetNonSpaceWrap(true)
     local function slider(caption,value,low,high,offset,callback)
         local label=skin:Label(card,caption); label:SetPoint("TOPLEFT",0,offset)
         label:SetJustifyH("LEFT");label:SetWordWrap(true);label:SetNonSpaceWrap(true)
@@ -1527,6 +1571,7 @@ function view:BuildSettings()
         [L["Minimized button"]]=L["Choose how the button looks when you minimize the window."],
         [L["Window lock"]]=L["Prevent moving and resizing the window."],
         [L["Show in foreground"]]=L["Bring the notepad a little further forward so other windows are less likely to cover it."],
+        [L["Open on startup"]]=L["Automatically open SimpleNotepad when you start or reload the game."],
         [L["Style"]]=L["Switch between Modern, Classic and Forever theme."],
         [L["Background color"]]=L["Change this style's background color."],
         [L["Accent color"]]=L["Change this style's highlight color."],
@@ -1633,20 +1678,30 @@ function view:BuildSettings()
         self.options.showInForeground=not self.options.showInForeground
         self:ApplyWindowLayer()
     end,toggles)
+    self.openOnLoginButton=setting(L["Open on startup"],function()
+        return self.options.openOnLogin and L["On"] or L["Off"]
+    end,function()
+        self.options.openOnLogin=not self.options.openOnLogin
+    end,toggles)
     local rows={}
     for _,row in ipairs(self.settingsRows)do rows[row.button]=row end
     local groups={
         {self.styleButton,self.backgroundButton,self.accentButton},
         {self.fontButton,self.fontSizeButton,self.bulletButton},
-        {self.lockButton,self.minimapButton,self.badgeStyleButton,self.navigationButton,self.metricsButton,self.windowLayerButton},
+        {self.lockButton,self.minimapButton,self.badgeStyleButton,self.navigationButton,self.metricsButton,self.windowLayerButton,self.openOnLoginButton},
         {self.retentionButton,self.restoreDeletedButton},
         {self.resetAppearanceButton},
     }
+    local groupHeaders={nil,uppercaseHeading(L["Editor"]),uppercaseHeading(L["Window"]),uppercaseHeading(L["Recovery"]),uppercaseHeading(L["Reset"])}
     self.settingsRows={}
     for index,group in ipairs(groups)do
         for position,button in ipairs(group)do
             local row=rows[button]
-            if index>1 and position==1 then row.separator=card:CreateTexture(nil,"ARTWORK") end
+            if index>1 and position==1 then
+                row.separator=card:CreateTexture(nil,"ARTWORK")
+                row.header=skin:Label(card,groupHeaders[index],"accent")
+                row.header:SetJustifyH("LEFT");row.header:SetWordWrap(true);row.header:SetNonSpaceWrap(true)
+            end
             self.settingsRows[#self.settingsRows+1]=row
         end
     end
@@ -1869,6 +1924,7 @@ function app:BuildWindow()
         timeout=0,whileDead=true,hideOnEscape=true,
     }
     view:ApplyStyle(); view:ApplyLock(); view:ApplyBadgeStyle(); view:Layout(); view:Refresh(); view:ApplyOpacity(); view.root:Hide()
+    return view.root
 end
 
 function app:Toggle()

@@ -2,6 +2,12 @@
 
 Newest changes first.
 
+## [1.1.0](https://github.com/eusi/SimpleNotepad/releases/tag/v1.1.0) — 2026-12-15
+
+- **NEW:** Option to open SimpleNotepad on startup or reload.
+- **TWEAK:** Refined Settings section headings and spacing.
+- **FIX:** Deleting part of colored text preserves the color of neighboring text.
+
 ## [1.0.2](https://github.com/eusi/SimpleNotepad/releases/tag/v1.0.2) — 2026-12-12
 
 - **NEW:** Foreground toggle for the notepad window (in settings).

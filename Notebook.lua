@@ -291,6 +291,7 @@ function journal:Load(database, account, character, references)
     end
     local options=database.options
     options.showInForeground=options.showInForeground==true
+    options.openOnLogin=options.openOnLogin==true
     options.behindBags=nil
     options.automaticBullets=options.automaticBullets==true
     options.listStyle=options.listStyle=="numbered" and "numbered" or "bullet"
@@ -580,6 +581,35 @@ function formatting:PasteClipboard(before,after,first,last,clip)
 end
 
 local function isColorStart(text) return text:match("^|c%x%x%x%x%x%x%x%x$") end
+
+function formatting:RestoreDeletedColorEnd(before,after,cursor)
+    local last=cursor+#before-#after
+    if last<=cursor or not before:sub(cursor+1,last):find("|r",1,true)
+        or before:sub(1,cursor)~=after:sub(1,cursor)
+        or before:sub(last+1)~=after:sub(cursor+1) then return end
+
+    -- Keep resets for colors opened in the surviving prefix. Wrappers
+    -- deleted in their entirety do not affect the remaining text.
+    local active,removed,restore=0,0,0
+    for _,part in ipairs(tokens(before)) do
+        if part.first>=last then break end
+        if part.last<=cursor then
+            if isColorStart(part.text) then active=active+1
+            elseif part.text=="|r" then active=math.max(0,active-1) end
+        else
+            if part.first<cursor or part.last>last then return end
+            if isColorStart(part.text) then removed=removed+1
+            elseif part.text=="|r" then
+                if removed>0 then removed=removed-1
+                elseif restore<active then restore=restore+1 end
+            end
+        end
+    end
+    if restore>0 then
+        local resets=string.rep("|r",restore)
+        return after:sub(1,cursor)..resets..after:sub(cursor+1),#resets
+    end
+end
 
 local function trackColor(colors,text)
     if text=="|r" then

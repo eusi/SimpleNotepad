@@ -15,7 +15,7 @@ boot:SetScript("OnEvent", function(_, _, name)
     if type(_G[characterKey]) ~= "table" then _G[characterKey] = {} end
     if app.PrepareDevData then app:PrepareDevData(_G[accountKey],_G[characterKey]) end
     app.journal:LoadCharacter(_G[accountKey], _G[characterKey])
-    app:BuildWindow()
+    local window=app:BuildWindow()
     if app.sharing then app.sharing:Start() end
     -- The minimap itself clips children to its mask on Retail. Keep the launcher
     -- outside that mask and explicitly above the minimap artwork.
@@ -95,4 +95,11 @@ boot:SetScript("OnEvent", function(_, _, name)
         if message == "search" then app:Search() else app:Toggle() end
     end
     boot:UnregisterEvent("ADDON_LOADED")
+    if app.journal.data.options.openOnLogin then
+        boot:RegisterEvent("PLAYER_ENTERING_WORLD")
+        boot:SetScript("OnEvent",function(self,_,initialLogin,isReload)
+            self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+            if initialLogin or isReload then window:Show() end
+        end)
+    end
 end)

@@ -40,6 +40,7 @@ An in-game notepad for notes, reminders, and useful links.
 - **Scale:** 65-150%, default **100%**.
 - **Window lock:** Lock window position, size, and minimized button.
 - **Show in foreground:** Bring the notepad a little further forward so other windows are less likely to cover it.
+- **Open on startup:** Automatically open SimpleNotepad when you start or reload the game.
 - **Auto-hide:** Hide toolbar and tabs, hover at the top to reveal them.
 - **Previous/next buttons:** Show note navigation in the toolbar, off by default.
 - **Automatic lists:** Continue bullet or numbered lists with Enter.

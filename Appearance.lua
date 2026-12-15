@@ -124,7 +124,7 @@ function skin:Configure(options)
     if accent then for index=1,3 do self.colors.blue[index]=accent[index] end end
     for _,fill in ipairs(fills) do self:Paint(fill.texture,fill.color) end
     for _,edge in ipairs(bevels) do edge:SetShown(self.wow) end
-    for _,label in ipairs(labels) do label.font:SetTextColor(unpack(label.muted and self.colors.muted or self.colors.text)) end
+    for _,label in ipairs(labels) do label.font:SetTextColor(unpack(label.muted=="accent" and self.colors.blue or label.muted and self.colors.muted or self.colors.text)) end
     for _,button in ipairs(buttons) do self:ButtonState(button) end
     for _,scroll in ipairs(scrolls) do self:StyleScroll(scroll) end
     for _,edge in ipairs(outlines) do platform:Color(edge,self.colors.border) end
@@ -283,7 +283,7 @@ end
 function skin:Label(parent, text, muted)
     local label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     label:SetText(text)
-    label:SetTextColor(unpack(muted and self.colors.muted or self.colors.text))
+    label:SetTextColor(unpack(muted=="accent" and self.colors.blue or muted and self.colors.muted or self.colors.text))
     labels[#labels+1]={font=label,muted=muted}
     return label
 end
