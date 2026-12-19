@@ -3,7 +3,8 @@
 
 An in-game notepad for notes, reminders, and useful links.
 
-<img width="800" height="349" alt="111" src="https://github.com/user-attachments/assets/e5c7eb9c-053b-4e3d-95d8-fa556fdb20f1" />
+<img width="800" height="482" alt="snp" src="https://github.com/user-attachments/assets/2c20f83f-0636-4f56-90f2-4edf35f2ae36" />
+
 
 **Supported clients:** Retail, Forever, Classic Era (including Hardcore and Season of Discovery), TBC Anniversary, and Mists of Pandaria Classic.
 
