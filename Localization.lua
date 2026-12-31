@@ -1,6 +1,6 @@
 local _, app = ...
 local keys = {
-    "Notes", "Note %d", "Show/hide SimpleNotepad", "Search notes", "No matching notes",
+    "Notes", "Note %d", "Open/close SimpleNotepad", "Search notes", "No matching notes",
     "Close tab temporarily", "Rename note", "Permanently delete note", "All notes", "Previous note",
     "Next note", "Undo (Ctrl+Z)", "Redo (Ctrl+Y)", "Close", "Minimize",
     "Settings", "Auto-hide toolbar", "New note", "Close settings", "Rename note (Enter to save)",
@@ -8,63 +8,63 @@ local keys = {
 }
 local translations = {
     deDE = {
-        "Notizen", "Notiz %d", "SimpleNotepad anzeigen/ausblenden", "Notizen durchsuchen", "Keine passenden Notizen",
+        "Notizen", "Notiz %d", "SimpleNotepad öffnen/schließen", "Notizen durchsuchen", "Keine passenden Notizen",
         "Tab vorübergehend schließen", "Notiz umbenennen", "Notiz endgültig löschen", "Alle Notizen", "Vorherige Notiz",
         "Nächste Notiz", "Rückgängig (Strg+Z)", "Wiederholen (Strg+Y)", "Schließen", "Minimieren",
         "Einstellungen", "Werkzeugleiste automatisch ausblenden", "Neue Notiz", "Einstellungen schließen", "Notiz umbenennen (Enter zum Speichern)",
         "Deckkraft des Fensters", "Fensterskalierung", "SimpleNotepad wiederherstellen", "Größe ändern", "Diese Notiz endgültig löschen?",
     },
     frFR = {
-        "Notes", "Note %d", "Afficher/masquer SimpleNotepad", "Rechercher des notes", "Aucune note correspondante",
+        "Notes", "Note %d", "Ouvrir/fermer SimpleNotepad", "Rechercher des notes", "Aucune note correspondante",
         "Fermer temporairement l’onglet", "Renommer la note", "Supprimer définitivement la note", "Toutes les notes", "Note précédente",
         "Note suivante", "Annuler (Ctrl+Z)", "Rétablir (Ctrl+Y)", "Fermer", "Réduire",
         "Paramètres", "Masquer automatiquement la barre d’outils", "Nouvelle note", "Fermer les paramètres", "Renommer la note (Entrée pour enregistrer)",
         "Opacité de la fenêtre", "Échelle de la fenêtre", "Restaurer SimpleNotepad", "Redimensionner", "Supprimer définitivement cette note ?",
     },
     esES = {
-        "Notas", "Nota %d", "Mostrar/ocultar SimpleNotepad", "Buscar notas", "No se encontraron notas",
+        "Notas", "Nota %d", "Abrir/cerrar SimpleNotepad", "Buscar notas", "No se encontraron notas",
         "Cerrar pestaña temporalmente", "Renombrar nota", "Eliminar nota permanentemente", "Todas las notas", "Nota anterior",
         "Nota siguiente", "Deshacer (Ctrl+Z)", "Rehacer (Ctrl+Y)", "Cerrar", "Minimizar",
         "Ajustes", "Ocultar automáticamente la barra", "Nueva nota", "Cerrar ajustes", "Renombrar nota (Intro para guardar)",
         "Opacidad de la ventana", "Escala de la ventana", "Restaurar SimpleNotepad", "Cambiar tamaño", "¿Eliminar esta nota permanentemente?",
     },
     ptBR = {
-        "Notas", "Nota %d", "Mostrar/ocultar SimpleNotepad", "Pesquisar notas", "Nenhuma nota encontrada",
+        "Notas", "Nota %d", "Abrir/fechar SimpleNotepad", "Pesquisar notas", "Nenhuma nota encontrada",
         "Fechar aba temporariamente", "Renomear nota", "Excluir nota permanentemente", "Todas as notas", "Nota anterior",
         "Próxima nota", "Desfazer (Ctrl+Z)", "Refazer (Ctrl+Y)", "Fechar", "Minimizar",
         "Configurações", "Ocultar barra automaticamente", "Nova nota", "Fechar configurações", "Renomear nota (Enter para salvar)",
         "Opacidade da janela", "Escala da janela", "Restaurar SimpleNotepad", "Redimensionar", "Excluir esta nota permanentemente?",
     },
     itIT = {
-        "Note", "Nota %d", "Mostra/nascondi SimpleNotepad", "Cerca note", "Nessuna nota trovata",
+        "Note", "Nota %d", "Apri/chiudi SimpleNotepad", "Cerca note", "Nessuna nota trovata",
         "Chiudi temporaneamente la scheda", "Rinomina nota", "Elimina nota definitivamente", "Tutte le note", "Nota precedente",
         "Nota successiva", "Annulla (Ctrl+Z)", "Ripristina (Ctrl+Y)", "Chiudi", "Riduci a icona",
         "Impostazioni", "Nascondi automaticamente la barra", "Nuova nota", "Chiudi impostazioni", "Rinomina nota (Invio per salvare)",
         "Opacità finestra", "Scala finestra", "Ripristina SimpleNotepad", "Ridimensiona", "Eliminare definitivamente questa nota?",
     },
     ruRU = {
-        "Заметки", "Заметка %d", "Показать/скрыть SimpleNotepad", "Поиск заметок", "Заметки не найдены",
+        "Заметки", "Заметка %d", "Открыть/закрыть SimpleNotepad", "Поиск заметок", "Заметки не найдены",
         "Временно закрыть вкладку", "Переименовать заметку", "Удалить заметку навсегда", "Все заметки", "Предыдущая заметка",
         "Следующая заметка", "Отменить (Ctrl+Z)", "Повторить (Ctrl+Y)", "Закрыть", "Свернуть",
         "Настройки", "Автоматически скрывать панель", "Новая заметка", "Закрыть настройки", "Переименовать заметку (Enter для сохранения)",
         "Непрозрачность окна", "Масштаб окна", "Восстановить SimpleNotepad", "Изменить размер", "Удалить эту заметку навсегда?",
     },
     koKR = {
-        "메모", "메모 %d", "SimpleNotepad 표시/숨기기", "메모 검색", "일치하는 메모 없음",
+        "메모", "메모 %d", "SimpleNotepad 열기/닫기", "메모 검색", "일치하는 메모 없음",
         "탭 임시 닫기", "메모 이름 변경", "메모 영구 삭제", "모든 메모", "이전 메모",
         "다음 메모", "실행 취소 (Ctrl+Z)", "다시 실행 (Ctrl+Y)", "닫기", "최소화",
         "설정", "도구 모음 자동 숨기기", "새 메모", "설정 닫기", "메모 이름 변경 (Enter로 저장)",
         "창 불투명도", "창 배율", "SimpleNotepad 복원", "크기 조절", "이 메모를 영구 삭제할까요?",
     },
     zhCN = {
-        "笔记", "笔记 %d", "显示/隐藏 SimpleNotepad", "搜索笔记", "未找到匹配笔记",
+        "笔记", "笔记 %d", "打开/关闭 SimpleNotepad", "搜索笔记", "未找到匹配笔记",
         "暂时关闭标签", "重命名笔记", "永久删除笔记", "所有笔记", "上一篇笔记",
         "下一篇笔记", "撤销（Ctrl+Z）", "重做（Ctrl+Y）", "关闭", "最小化",
         "设置", "自动隐藏工具栏", "新建笔记", "关闭设置", "重命名笔记（回车保存）",
         "窗口不透明度", "窗口缩放", "还原 SimpleNotepad", "调整大小", "永久删除这篇笔记？",
     },
     zhTW = {
-        "筆記", "筆記 %d", "顯示/隱藏 SimpleNotepad", "搜尋筆記", "找不到相符筆記",
+        "筆記", "筆記 %d", "開啟/關閉 SimpleNotepad", "搜尋筆記", "找不到相符筆記",
         "暫時關閉分頁", "重新命名筆記", "永久刪除筆記", "所有筆記", "上一篇筆記",
         "下一篇筆記", "復原（Ctrl+Z）", "重做（Ctrl+Y）", "關閉", "最小化",
         "設定", "自動隱藏工具列", "新增筆記", "關閉設定", "重新命名筆記（Enter 儲存）",
@@ -1092,6 +1092,34 @@ local listTranslations={
 }
 local listLocale=listTranslations[language] or listKeys
 for index,key in ipairs(listKeys)do strings[key]=listLocale[index]end
+local openNotepad = {
+    deDE = "SimpleNotepad öffnen",
+    frFR = "Ouvrir SimpleNotepad",
+    esES = "Abrir SimpleNotepad",
+    esMX = "Abrir SimpleNotepad",
+    ptBR = "Abrir SimpleNotepad",
+    itIT = "Apri SimpleNotepad",
+    ruRU = "Открыть SimpleNotepad",
+    koKR = "SimpleNotepad 열기",
+    zhCN = "打开 SimpleNotepad",
+    zhTW = "開啟 SimpleNotepad",
+}
+strings["Open SimpleNotepad"] = openNotepad[language] or "Open SimpleNotepad"
+local optionsKeys = {"An in-game notepad for notes, reminders, and useful links.", "Commands"}
+local optionsStrings = {
+    deDE = {"Ein Notizblock im Spiel für Notizen, Erinnerungen und nützliche Links.", "Befehle"},
+    frFR = {"Un bloc-notes en jeu pour vos notes, rappels et liens utiles.", "Commandes"},
+    esES = {"Un bloc de notas dentro del juego para notas, recordatorios y enlaces útiles.", "Comandos"},
+    esMX = {"Un bloc de notas dentro del juego para notas, recordatorios y enlaces útiles.", "Comandos"},
+    ptBR = {"Um bloco de notas dentro do jogo para anotações, lembretes e links úteis.", "Comandos"},
+    itIT = {"Un blocco note in gioco per appunti, promemoria e collegamenti utili.", "Comandi"},
+    ruRU = {"Блокнот в игре для заметок, напоминаний и полезных ссылок.", "Команды"},
+    koKR = {"메모, 알림, 유용한 링크를 기록하는 게임 내 메모장입니다.", "명령어"},
+    zhCN = {"用于记录笔记、提醒和实用链接的游戏内记事本。", "命令"},
+    zhTW = {"用於記錄筆記、提醒事項和實用連結的遊戲內記事本。", "指令"},
+}
+local optionsLocale = optionsStrings[language]
+for index, key in ipairs(optionsKeys) do strings[key] = optionsLocale and optionsLocale[index] or key end
 app.L = strings
 local metricsKeys={"Lines: %d · Chars: %d/%d* · %d%%","%dL %d/%d* %d%%",
     "Up to %d characters per note. The limit is %d bytes; UTF-8 and formatting need additional space. Counts include formatting codes and explicit line breaks, not wrapped lines."}

@@ -2,6 +2,13 @@
 
 Newest changes first.
 
+## [1.2.0](https://github.com/eusi/SimpleNotepad/releases/tag/1.2.0) — 2026-12-31
+
+- **NEW:** SimpleNotepad page in WoW’s AddOns options.
+- **TWEAK:** Retired the separate search command and key binding.
+- **FIX:** Chat could be blocked after inserting an item link.
+- **FIX:** Clicking the window border no longer moves the cursor or scrolls the note.
+
 ## [1.1.0](https://github.com/eusi/SimpleNotepad/releases/tag/1.1.0) — 2026-12-15
 
 - **NEW:** Option to open SimpleNotepad on startup or reload.

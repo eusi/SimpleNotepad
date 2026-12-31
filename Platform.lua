@@ -30,7 +30,7 @@ local function RegisterBroker()
     local broker=LibStub and LibStub("LibDataBroker-1.1",true)
     if not broker then return false end
     launchers.object=broker:NewDataObject(addonName,{
-        type="launcher",label="SimpleNotepad",text=app.L["Show/hide SimpleNotepad"],
+        type="launcher",label="SimpleNotepad",text=app.L["Open/close SimpleNotepad"],
         icon=app.iconTexture,OnClick=launchers.OnClick,OnTooltipShow=launchers.OnTooltipShow,
     })
     return launchers.object~=nil
@@ -200,23 +200,24 @@ function platform:Hyperlinks(editor)
     editor:SetScript("OnHyperlinkClick",function(_,link,text,button)
         if SetItemRef then SetItemRef(link,text,button) end
     end)
-    -- Handle the focused note before chat can steal focus. Return true so bag
-    -- clicks do not also fall through to stack splitting after inserting a link.
-    local function wrap(original)
-        return function(link,...)
-            if type(link)=="string" and link~="" and editor:IsShown() and editor:HasFocus() then
-                editor:Insert(link)
-                if app.CommitNoteInput then app:CommitNoteInput(editor) end
-                return true
-            end
-            return original(link,...)
-        end
+    -- Let the native link handler finish before adding a link to a focused note.
+    local function InsertIntoNote(link)
+        if (issecretvalue and issecretvalue(link)) or type(link)~="string" or link==""
+            or not editor:IsShown() or not editor:HasFocus() then return end
+        editor:Insert(link)
+        if app.CommitNoteInput then app:CommitNoteInput(editor) end
     end
+    if type(hooksecurefunc)~="function" then return end
     local modern=ChatFrameUtil and ChatFrameUtil.InsertLink
     local legacy=ChatEdit_InsertLink
-    if type(modern)=="function" then ChatFrameUtil.InsertLink=wrap(modern) end
-    if type(legacy)=="function" then
-        ChatEdit_InsertLink=(legacy==modern) and ChatFrameUtil.InsertLink or wrap(legacy)
+    if type(modern)=="function" then
+        hooksecurefunc(ChatFrameUtil,"InsertLink",InsertIntoNote)
+        -- Blizzard's legacy alias points directly at the same native function.
+        if legacy==modern then
+            hooksecurefunc("ChatEdit_InsertLink",InsertIntoNote)
+        end
+    elseif type(legacy)=="function" then
+        hooksecurefunc("ChatEdit_InsertLink",InsertIntoNote)
     end
 end
 

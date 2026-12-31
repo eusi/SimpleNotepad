@@ -52,8 +52,7 @@ An in-game notepad for notes, reminders, and useful links.
 
 ## Controls
 
-- `/snp`, `/sn`, `/simplenotepad`: Show/hide.
-- `/snp search`: Toggle search.
+- `/snp`, `/sn`, `/simplenotepad`: Open or close the notebook.
 - **Ctrl+F / Ctrl+N:** Search / new note.
 - **Ctrl+C / Ctrl+X / Ctrl+V:** Copy / cut / paste, keeping text colors within SimpleNotepad.
 - **Ctrl+Z / Ctrl+Y:** Undo / redo.

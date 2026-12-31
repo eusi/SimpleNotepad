@@ -714,12 +714,13 @@ function view:ApplyLock()
     if self.lockButton then self.lockButton.label:SetText(self.options.locked and L["On"] or L["Off"]) end
 end
 
-local function windowStrata(options)
+local function windowStrata(options, overGameOptions)
+    if overGameOptions then return "DIALOG" end
     return options.showInForeground and "HIGH" or "LOW"
 end
 
 function view:ApplyWindowLayer()
-    local strata=windowStrata(self.options)
+    local strata=windowStrata(self.options, self.overGameOptions)
     for _,frame in ipairs({self.root,self.picker,self.renamePanel,self.retentionMenu,self.badge,self.fontMenu}) do
         frame:SetFrameStrata(strata)
     end
@@ -1717,7 +1718,7 @@ function view:ShowFontMenu(size)
     local menu=self.fontMenu
     if not menu then
         menu=CreateFrame("Frame",nil,UIParent);self.fontMenu=menu
-        menu:SetFrameStrata(windowStrata(self.options));menu:SetFrameLevel(self.header:GetFrameLevel()+50)
+        menu:SetFrameStrata(windowStrata(self.options, self.overGameOptions));menu:SetFrameLevel(self.header:GetFrameLevel()+50)
         menu:SetClampedToScreen(true);menu:EnableMouse(true)
         skin:Fill(menu,skin.colors.rail);skin:Outline(menu)
         menu.scroll=skin:ScrollFrame(menu)
@@ -1862,7 +1863,6 @@ function app:BuildWindow()
         if view.fontMenu then view.fontMenu:Hide() end
         view.retentionMenu:Hide()
         view:CloseSearch(); view.picker:Hide(); view:CommitRename()
-        if view.mode == "note" and not book:Current().readOnly then view.editor:SetFocus(); view.editor:SetCursorPosition(#view.editor:GetText()) end
     end)
     view.root:SetScript("OnUpdate",function(_,elapsed) view:Tick(elapsed) end)
     view.root:SetScript("OnHide",function()
@@ -1931,5 +1931,3 @@ function app:Toggle()
     local opening = not view.root:IsShown() or (view.animation and not view.animation.opening)
     view:Animate(opening,false)
 end
-
-function app:Search() view:Search() end

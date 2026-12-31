@@ -1,8 +1,5 @@
 <Bindings>
-    <Binding name="SIMPLENOTEPAD_TOGGLE" header="SIMPLENOTEPAD">
+    <Binding name="SIMPLENOTEPAD_TOGGLE" header="SIMPLENOTEPAD" category="BINDING_HEADER_SIMPLENOTEPAD">
         SlashCmdList.SIMPLENOTEPAD("")
-    </Binding>
-    <Binding name="SIMPLENOTEPAD_SEARCH">
-        SlashCmdList.SIMPLENOTEPAD("search")
     </Binding>
 </Bindings>
